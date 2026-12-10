@@ -124,7 +124,7 @@ flowchart TD
     Player -.->|POST /api/events/play| EventCtrl
     Queue -.->|POST /api/events/*| EventCtrl
     UI -.->|GET /api/analytics/summary| AnalyticsCtrl
-    Engine -.->|GET /api/songs/jamendo| JamendoCtrl
+    Engine -.->|GET /api/songs/stream| JamendoCtrl
 
     Security --> AuthMid
     AuthMid --> AuthCtrl
@@ -193,7 +193,7 @@ All endpoints except register and login need the auth cookie.
 | `POST` | `/api/auth/register` | Create an account (`username`, `email`, `password`). |
 | `POST` | `/api/auth/login` | Check credentials and set the `token` httpOnly cookie. |
 | `POST` | `/api/auth/logout` | Clear the cookie and blacklist the active token. |
-| `GET` | `/api/auth/me` | Current user, with totals computed from events. |
+| `GET` | `/api/auth/get-me` | Current user, with totals computed from events. |
 | `POST` | `/api/events/mood` | Log a mood change (`mood`, `source`). |
 | `POST` | `/api/events/play` | Log the start of a track (`trackId`, `title`, `artist`, `mood`, `durationSeconds`). |
 | `POST` | `/api/events/play/:id/end` | Finish a play (`secondsListened`, `endedBy`). Works with `sendBeacon`. |
@@ -201,7 +201,7 @@ All endpoints except register and login need the auth cookie.
 | `GET` | `/api/events/export` | All of the user's events as CSV. |
 | `DELETE` | `/api/events/me` | Delete all of the user's events (`confirm=true`). |
 | `GET` | `/api/analytics/summary` | Aggregated stats (`range=7d\|30d\|90d`, `tz=<IANA timezone>`). |
-| `GET` | `/api/songs/jamendo` | Tracks for a mood, cached for 15 minutes and shuffled. |
+| `GET` | `/api/songs/stream` | Tracks for a mood, cached for 15 minutes and shuffled. |
 
 The summary response contains `totals`, `moodDistribution`, `moodByHour`, `dailyListening`, `skipRateByMood` and `topArtists`.
 
@@ -211,13 +211,14 @@ The summary response contains `totals`, `moodDistribution`, `moodByHour`, `daily
 Mood Melodies
 ├── Backend
 │   ├── src
-│   │   ├── config          database, cache (Redis or memory)
+│   │   ├── config          database, cache (Redis or memory), cors
 │   │   ├── controllers     auth, events, analytics, jamendo
-│   │   ├── middlewares     auth, validation
+│   │   ├── middlewares     auth
 │   │   ├── models          User, MoodEvent, PlayEvent
 │   │   ├── routes
+│   │   ├── validators      auth
 │   │   └── app.js
-│   ├── scripts             migrate-mood-history.js, seed-demo-data.js
+│   ├── scripts             migrate-mood-history.js, normalize-emails.js, seed-demo-data.js
 │   └── .env.example
 └── Frontend
     ├── src
@@ -237,9 +238,11 @@ Mood Melodies
 | `PORT` | Local server port | `3000` |
 | `MONGO_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/moodmelodies` |
 | `JWT_SECRET` | Secret used to sign tokens | a long random string |
-| `CLIENT_URL` | Frontend origin for CORS | `http://localhost:5173` |
+| `CLIENT_URL` | Comma-separated list of allowed frontend origins for CORS | `http://localhost:5173,https://mood-melodies-pi.vercel.app` |
 | `JAMENDO_CLIENT_ID` | Client ID from developer.jamendo.com | `your_jamendo_client_id` |
-| `REDIS_URL` | Optional. The in-memory Map is used when absent | `redis://localhost:6379` |
+| `REDIS_HOST` | Optional Redis host. The in-memory Map is used when absent | `127.0.0.1` |
+| `REDIS_PORT` | Optional Redis port (defaults to `6379`) | `6379` |
+| `REDIS_PASSWORD` | Optional Redis password | `your_redis_password` |
 | `NODE_ENV` | `development` or `production` | `development` |
 
 ### Frontend (`Frontend/.env`)
@@ -301,7 +304,7 @@ The MongoDB aggregation pipelines and the camera pipeline are checked by hand, n
 ## Deployment
 
 - **Frontend (Vercel):** set `VITE_API_URL` to the Render URL.
-- **Backend (Render):** set the variables from the table above. `CLIENT_URL` must be the exact Vercel origin, without a trailing slash, or CORS requests fail.
+- **Backend (Render):** set the variables from the table above. Set `CLIENT_URL` to a comma-separated list of allowed frontend origins (for example, your production Vercel origin plus any explicit preview deployment URLs). Trailing slashes are stripped automatically; wildcard subdomains are not allowed.
 - **Cookies:** with different domains the auth cookie needs `SameSite=None; Secure`, which is set when `NODE_ENV=production`.
 - **Cold start:** Render's free tier sleeps when idle. The first request can take up to a minute.
 

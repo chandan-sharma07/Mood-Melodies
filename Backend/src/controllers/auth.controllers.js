@@ -5,6 +5,11 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const blacklistModel = require("../models/blacklist.model");
 const redisClient = require("../config/cache");
+const { registerSchema, loginSchema } = require("../validators/auth.validators");
+
+const BCRYPT_ROUNDS = 12;
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$Iu4UCcshPtvmAGMJihCVBOClt1THru/lMOz1R7frVozT/nuwZ5y2y";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -23,22 +28,23 @@ const sanitizeUser = (user) => {
 
 const registerUser = async (req, res) => {
   try {
-    const { username, email, password } = req.body;
-
-    if (!username || !email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Username, email, and password are required" });
+    const parseResult = registerSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        message: parseResult.error.issues[0]?.message || "Invalid input",
+      });
     }
+
+    const { username, email, password } = parseResult.data;
 
     const isAlreadyExist = await userModels.findOne({
       $or: [{ email }, { username }],
     });
     if (isAlreadyExist) {
-      return res.status(400).json({ message: "User already exists" });
+      return res.status(409).json({ message: "User already exists" });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const user = await userModels.create({
       username,
       email,
@@ -56,10 +62,9 @@ const registerUser = async (req, res) => {
         user: sanitizeUser(user),
       });
   } catch (error) {
-    console.log("Register body:", req.body);
     console.error(error);
     if (error.code === 11000) {
-      return res.status(400).json({ message: "User already exists" });
+      return res.status(409).json({ message: "User already exists" });
     }
     res.status(500).json({ message: "Error registering user" });
   }
@@ -67,22 +72,20 @@ const registerUser = async (req, res) => {
 
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Email and password are required" });
+    const parseResult = loginSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        message: parseResult.error.issues[0]?.message || "Invalid input",
+      });
     }
+
+    const { email, password } = parseResult.data;
 
     const user = await userModels.findOne({ email }).select("+password");
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      return res.status(401).json({ message: "Invalid password" });
+    const hashToCompare = user?.password || DUMMY_PASSWORD_HASH;
+    const isPasswordValid = await bcrypt.compare(password, hashToCompare);
+    if (!user || !isPasswordValid) {
+      return res.status(401).json({ message: "Invalid email or password" });
     }
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
@@ -98,7 +101,7 @@ const loginUser = async (req, res) => {
   } catch (error) {
     console.error("Login Error:", error);
     return res.status(500).json({
-      error: "Internal server error",
+      message: "Internal server error",
     });
   }
 };

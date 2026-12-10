@@ -1,0 +1,1 @@
+﻿Mood Melodies turns a browser-based expression estimate into a playlist. Camera frames stay in the browser; the queue follows the mood.

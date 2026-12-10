@@ -3,6 +3,7 @@ const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const { isOriginAllowed, corsOptions } = require("./config/cors");
 
 const app = express();
 
@@ -15,31 +16,15 @@ app.use(express.json({ limit: "10kb" }));
 app.use(express.text({ limit: "10kb", type: ["text/plain"] }));
 app.use(cookieParser());
 
-const configuredClientUrl = process.env.CLIENT_URL
-    ? process.env.CLIENT_URL.trim().replace(/\/+$/, "")
-    : null;
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && !isOriginAllowed(origin)) {
+        return res.status(403).json({ message: "Origin not allowed" });
+    }
+    return next();
+});
 
-const allowedOrigins = [
-    configuredClientUrl,
-    "https://mood-melodies-pi.vercel.app",
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:3000",
-].filter(Boolean);
-
-app.use(cors({
-    origin: (origin, callback) => {
-        // Allow requests with no origin (e.g. Postman, curl, server-to-server)
-        if (!origin) return callback(null, true);
-        const normalized = origin.trim().replace(/\/+$/, "");
-        const isAllowed =
-            allowedOrigins.includes(normalized) ||
-            /^https:\/\/([a-z0-9-]+)\.vercel\.app$/.test(normalized);
-        if (isAllowed) return callback(null, true);
-        return callback(new Error(`CORS: origin ${origin} not allowed`));
-    },
-    credentials: true,
-}));
+app.use(cors(corsOptions));
 
 // Rate Limiters
 const authLimiter = rateLimit({

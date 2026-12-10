@@ -1,0 +1,752 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"stage\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#stage",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Programming\\BackEnd\\MoodMelodies\\brag-output-2026-12-05-114445\\composition\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"stage\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 4,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 3,
+        "selector": "#intro-copy > h1:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 107.96,
+          "top": 268,
+          "right": 409.37,
+          "bottom": 437.52,
+          "width": 301.41,
+          "height": 169.52
+        },
+        "containerSelector": "#select-copy > h2:nth-of-type(1)",
+        "text": "Music for this face.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 107.96,
+          "y": 268,
+          "width": 301.41,
+          "height": 169.52
+        },
+        "firstSeen": 3,
+        "lastSeen": 3,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          3
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 17.75,
+        "selector": "#mood-badge",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 842.29,
+          "top": 610.51,
+          "right": 886.64,
+          "bottom": 628.94,
+          "width": 44.35,
+          "height": 18.43
+        },
+        "containerSelector": "div.endname",
+        "text": "happy",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 842.29,
+          "y": 610.51,
+          "width": 44.35,
+          "height": 18.43
+        },
+        "firstSeen": 17.75,
+        "lastSeen": 17.75,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          17.75
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 17.75,
+        "selector": "div.mood > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1109.95,
+          "top": 609.54,
+          "right": 1123.59,
+          "bottom": 629.91,
+          "width": 13.64,
+          "height": 20.37
+        },
+        "containerSelector": "div.endname",
+        "text": "⌄",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1109.95,
+          "y": 609.54,
+          "width": 13.64,
+          "height": 20.37
+        },
+        "firstSeen": 17.75,
+        "lastSeen": 17.75,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          17.75
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 17.75,
+        "selector": "div.override",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 815.13,
+          "top": 671.62,
+          "right": 926.5,
+          "bottom": 690.05,
+          "width": 111.37,
+          "height": 18.43
+        },
+        "containerSelector": "div.endline",
+        "text": "Manual override",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 815.13,
+          "y": 671.62,
+          "width": 111.37,
+          "height": 18.43
+        },
+        "firstSeen": 17.75,
+        "lastSeen": 17.75,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          17.75
+        ]
+      }
+    ],
+    "duration": 20,
+    "samples": [
+      1.111,
+      3.333,
+      5.556,
+      7.778,
+      10,
+      12.222,
+      14.444,
+      16.667,
+      18.889
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 4,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.111,
+      5.556,
+      10,
+      14.444,
+      18.889
+    ],
+    "checked": 95,
+    "passed": 95
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 3,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"A browser based expression estimate finds a mood. The que...\" (11 words) is on screen 2.73 s (±0.01 s), under its 2.85 s floor: hold it about 0.5 s + 0.3 s a word (3.80 s here) before it leaves or changes; see references/motion.md.",
+        "text": "A browser based expression estimate finds a mood. The queue follows.",
+        "selector": "p.sub",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 123.09,
+          "y": 460.03,
+          "width": 443.73,
+          "height": 68.75
+        },
+        "time": 0.273,
+        "words": 11,
+        "seconds": 2.727,
+        "floorSeconds": 2.85,
+        "measured": [
+          {
+            "time": 0,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 0.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 0.25,
+            "opacity": 0.42,
+            "heightPx": 69
+          },
+          {
+            "time": 0.375,
+            "opacity": 0.8,
+            "heightPx": 69
+          },
+          {
+            "time": 0.5,
+            "opacity": 0.95,
+            "heightPx": 69
+          },
+          {
+            "time": 0.625,
+            "opacity": 0.99,
+            "heightPx": 69
+          },
+          {
+            "time": 0.75,
+            "opacity": 1,
+            "heightPx": 69
+          },
+          {
+            "time": 2.5,
+            "opacity": 1,
+            "heightPx": 69
+          },
+          {
+            "time": 2.625,
+            "opacity": 1,
+            "heightPx": 69
+          },
+          {
+            "time": 2.75,
+            "opacity": 1,
+            "heightPx": 69
+          },
+          {
+            "time": 2.875,
+            "opacity": 0.89,
+            "heightPx": 69
+          },
+          {
+            "time": 3,
+            "opacity": 0.37,
+            "heightPx": 69
+          },
+          {
+            "time": 3.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.25,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 38 text elements stay under it for 0.5 s or more, the smallest \"0:42\" at 13 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "0:42",
+        "selector": "#playbar > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1417,
+          "y": 871.49,
+          "width": 28.28,
+          "height": 16
+        },
+        "time": 13.125,
+        "times": [
+          0,
+          0,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          1.25,
+          1.375,
+          3,
+          3,
+          6.875,
+          6.875,
+          8.875,
+          8.875,
+          8.875,
+          9.75,
+          9.75,
+          9.75,
+          10.75,
+          10.75,
+          10.75,
+          12.875,
+          12.875,
+          13.125,
+          13.125,
+          13.125,
+          13.125,
+          17.125,
+          17.125,
+          17.875,
+          17.875
+        ],
+        "fontPx": 12.83,
+        "floorPx": 28,
+        "seconds": 4,
+        "elements": [
+          {
+            "selector": "#playbar > span:nth-of-type(1)",
+            "text": "0:42",
+            "fontPx": 12.83,
+            "time": 13.125,
+            "seconds": 4
+          },
+          {
+            "selector": "#playbar > span:nth-of-type(2)",
+            "text": "3:24",
+            "fontPx": 12.83,
+            "time": 13.125,
+            "seconds": 4
+          },
+          {
+            "selector": "div.label",
+            "text": "Camera",
+            "fontPx": 13.78,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "#row1 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "North Window · illustrative",
+            "fontPx": 13.82,
+            "time": 8.875,
+            "seconds": 8.25
+          },
+          {
+            "selector": "#row1 > div:nth-of-type(3)",
+            "text": "3:24",
+            "fontPx": 13.82,
+            "time": 8.875,
+            "seconds": 8.25
+          },
+          {
+            "selector": "#row2 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "Mira Lane · illustrative",
+            "fontPx": 13.82,
+            "time": 9.75,
+            "seconds": 7.375
+          },
+          {
+            "selector": "#row2 > div:nth-of-type(3)",
+            "text": "2:58",
+            "fontPx": 13.82,
+            "time": 9.75,
+            "seconds": 7.375
+          },
+          {
+            "selector": "#row3 > div:nth-of-type(2) > div:nth-of-type(2)",
+            "text": "Paper Coast · illustrative",
+            "fontPx": 13.82,
+            "time": 10.75,
+            "seconds": 6.375
+          },
+          {
+            "selector": "#row3 > div:nth-of-type(3)",
+            "text": "3:41",
+            "fontPx": 13.82,
+            "time": 10.75,
+            "seconds": 6.375
+          },
+          {
+            "selector": "div.playerinfo > small:nth-of-type(1)",
+            "text": "North Window · illustrative",
+            "fontPx": 13.82,
+            "time": 13.125,
+            "seconds": 4
+          },
+          {
+            "selector": "div.moodtitle",
+            "text": "Current mood",
+            "fontPx": 14.76,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "div.override",
+            "text": "Manual override",
+            "fontPx": 14.76,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "div.workhead > span:nth-of-type(1)",
+            "text": "based on your mood",
+            "fontPx": 14.76,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "p.queuehint",
+            "text": "A few picks for this moment",
+            "fontPx": 14.76,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "#mood-badge",
+            "text": "chill",
+            "fontPx": 14.81,
+            "time": 1.375,
+            "seconds": 15.75
+          },
+          {
+            "selector": "div.appbar > small:nth-of-type(1)",
+            "text": "mood estimate · illustrative demo",
+            "fontPx": 15.75,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "div.status > span:nth-of-type(1)",
+            "text": "Face detected",
+            "fontPx": 15.8,
+            "time": 1.25,
+            "seconds": 15.875
+          },
+          {
+            "selector": "#selector > span:nth-of-type(1)",
+            "text": "Choose a mood",
+            "fontPx": 16.73,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "div.playerinfo > strong:nth-of-type(1)",
+            "text": "Golden Hour Loop",
+            "fontPx": 16.78,
+            "time": 13.125,
+            "seconds": 4
+          },
+          {
+            "selector": "#row1 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Golden Hour Loop",
+            "fontPx": 17.77,
+            "time": 8.875,
+            "seconds": 8.25
+          },
+          {
+            "selector": "#row2 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Easy Does It",
+            "fontPx": 17.77,
+            "time": 9.75,
+            "seconds": 7.375
+          },
+          {
+            "selector": "#row3 > div:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Sunday Somewhere",
+            "fontPx": 17.77,
+            "time": 10.75,
+            "seconds": 6.375
+          },
+          {
+            "selector": "#intro-copy > div:nth-of-type(1)",
+            "text": "A small decision, handled",
+            "fontPx": 18,
+            "time": 0.375,
+            "seconds": 2.625
+          },
+          {
+            "selector": "#select-copy > div:nth-of-type(1)",
+            "text": "Your mood, your call",
+            "fontPx": 18,
+            "time": 3,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#queue-copy > div:nth-of-type(1)",
+            "text": "Mood matched",
+            "fontPx": 18,
+            "time": 6.875,
+            "seconds": 6
+          },
+          {
+            "selector": "#player-copy > div:nth-of-type(1)",
+            "text": "The right next track",
+            "fontPx": 18,
+            "time": 12.875,
+            "seconds": 4
+          },
+          {
+            "selector": "#privacy-copy-left > div:nth-of-type(1)",
+            "text": "Private by design",
+            "fontPx": 18,
+            "time": 17.125,
+            "seconds": 0.75
+          },
+          {
+            "selector": "div.topline > span:nth-of-type(2)",
+            "text": "LISTEN / YOUR MUSIC, IN TUNE",
+            "fontPx": 19,
+            "time": 0,
+            "seconds": 17.875
+          },
+          {
+            "selector": "div.appbar",
+            "text": "Listen",
+            "fontPx": 19.69,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "div.endline",
+            "text": "A mood that moves with you",
+            "fontPx": 20,
+            "time": 17.875,
+            "seconds": 2.125
+          },
+          {
+            "selector": "div.workhead > strong:nth-of-type(1)",
+            "text": "Queue (3 tracks)",
+            "fontPx": 21.65,
+            "time": 0.375,
+            "seconds": 16.75
+          },
+          {
+            "selector": "#select-copy > p:nth-of-type(1)",
+            "text": "Choose a mood yourself whenever you like.",
+            "fontPx": 23,
+            "time": 3,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#queue-copy > p:nth-of-type(1)",
+            "text": "Three illustrative picks, ready to play.",
+            "fontPx": 23,
+            "time": 6.875,
+            "seconds": 6
+          },
+          {
+            "selector": "#player-copy > p:nth-of-type(1)",
+            "text": "Music shaped around the mood you chose.",
+            "fontPx": 23,
+            "time": 12.875,
+            "seconds": 4
+          },
+          {
+            "selector": "#privacy-copy-left > p:nth-of-type(1)",
+            "text": "Only an expression estimate guides the playlist.",
+            "fontPx": 23,
+            "time": 17.125,
+            "seconds": 0.75
+          },
+          {
+            "selector": "span.brand-small",
+            "text": "MOOD BASED LISTENING",
+            "fontPx": 24,
+            "time": 0,
+            "seconds": 17.875
+          },
+          {
+            "selector": "p.sub",
+            "text": "A browser based expression estimate finds a mood. The queue follows.",
+            "fontPx": 25,
+            "time": 0.375,
+            "seconds": 2.625
+          },
+          {
+            "selector": "div.endprivacy",
+            "text": "Video stays in your browser.Nothing is uploaded.",
+            "fontPx": 25,
+            "time": 17.875,
+            "seconds": 2.125
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Your video stays here.\" (4 words) is on screen 0.73 s (±0.01 s), under its 1.27 s floor: hold it about 0.5 s + 0.3 s a word (1.70 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Your video stays here.",
+        "selector": "#privacy-copy-left > h2:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 132,
+          "y": 288,
+          "width": 271.66,
+          "height": 130.31
+        },
+        "time": 17.039,
+        "words": 4,
+        "seconds": 0.734,
+        "floorSeconds": 1.275,
+        "measured": [
+          {
+            "time": 16.75,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 16.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 17,
+            "opacity": 0.36,
+            "heightPx": 130
+          },
+          {
+            "time": 17.125,
+            "opacity": 0.8,
+            "heightPx": 130
+          },
+          {
+            "time": 17.25,
+            "opacity": 0.99,
+            "heightPx": 130
+          },
+          {
+            "time": 17.375,
+            "opacity": 1,
+            "heightPx": 130
+          },
+          {
+            "time": 17.5,
+            "opacity": 1,
+            "heightPx": 130
+          },
+          {
+            "time": 17.625,
+            "opacity": 1,
+            "heightPx": 130
+          },
+          {
+            "time": 17.75,
+            "opacity": 0.52,
+            "heightPx": 130
+          },
+          {
+            "time": 17.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 18,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 18.125,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 160
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

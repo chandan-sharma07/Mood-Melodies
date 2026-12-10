@@ -14,7 +14,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@imagekit/nodejs": "^7.9.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -24,9 +23,7 @@
     "helmet": "^8.3.0",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.7.3",
-    "multer": "^2.2.0",
-    "node-id3": "^0.2.9",
+    "mongoose": "^9.13.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
