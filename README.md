@@ -19,7 +19,7 @@ The backend runs on a free tier, so the first request after a quiet period can t
 
 ## Features
 
-- **In-browser expression estimation.** MediaPipe FaceLandmarker runs as WebAssembly in the browser. Video frames never leave the device.
+- **In-browser expression estimation.** MediaPipe FaceLandmarker runs as WebAssembly in the browser (self-hosted under `/mediapipe/wasm` and `/models/face_landmarker.task`, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`). Video frames never leave the device.
 - **Stable mood changes.** A sliding window of samples decides the mood. A single frame, a blink or a lost face does not change the playlist.
 - **Five moods:** `happy`, `sad`, `angry`, `chill` (neutral) and `uplifting` (surprised).
 - **Manual override.** A native select changes the mood immediately and skips the cooldown.

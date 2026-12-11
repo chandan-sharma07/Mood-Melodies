@@ -1,6 +1,7 @@
 import { login, register, logout } from "../services/auth.api";
 import { useContext, useState } from "react";
 import { AuthContext } from "../auth.context";
+import { clearQueue } from "../../home/utils/eventQueue";
 
 export const useAuth = () => {
     const { user, setUser, loading } = useContext(AuthContext);
@@ -42,11 +43,13 @@ export const useAuth = () => {
     const handleLogout = async () => {
         try {
             await logout();
-            setUser(null);
-            setError(null);
         } catch (err) {
             console.error("Error logging out:", err);
             setError(err.response?.data?.message || "Logout failed");
+        } finally {
+            clearQueue();
+            setUser(null);
+            setError(null);
         }
     };
 

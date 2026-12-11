@@ -2,9 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import MoodBadge from "../../shared/components/MoodBadge";
 import { useSlowServerNotice } from "../../shared/hooks/useSlowServerNotice";
-
-const API_BASE =
-  import.meta.env.VITE_API_URL || "https://mood-melodies-backend.onrender.com";
+import { API_BASE } from "../../shared/utils/apiBase";
 
 const HistoryPage = () => {
   const [activeTab, setActiveTab] = useState("mood"); // 'mood' | 'play'

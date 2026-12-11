@@ -17,6 +17,7 @@ dist/
 dist-ssr/
 build/
 coverage/
+Frontend/public/mediapipe/wasm/
 
 # ==========================
 # Uploads & Logs

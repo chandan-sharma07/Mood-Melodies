@@ -4,6 +4,7 @@ import { Play, Pause, SkipBack, SkipForward } from "lucide-react";
 import { AuthContext } from "../../auth/auth.context";
 import { SongContext } from "../../home/song.context";
 import { logout } from "../../auth/services/auth.api";
+import { clearQueue } from "../../home/utils/eventQueue";
 import "../styles/layout.scss";
 
 const AppLayout = () => {
@@ -19,6 +20,7 @@ const AppLayout = () => {
     } catch {
       // ignore
     } finally {
+      clearQueue();
       setUser(null);
       navigate("/login");
     }

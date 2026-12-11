@@ -1,19 +1,18 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import axios from "axios";
 import { SongContext } from "./song.context.js";
+import { AuthContext } from "../auth/auth.context.jsx";
+import { API_BASE } from "../shared/utils/apiBase.js";
 import { MoodEngine } from "../expression/utils/moodEngine.js";
 import {
   computeEndedBy,
   addToQueue,
-  removeFromQueue,
   loadQueue,
   saveQueue,
+  flushUserQueue,
 } from "./utils/eventQueue.js";
 
-const API_BASE =
-  import.meta.env.VITE_API_URL || "https://mood-melodies-backend.onrender.com";
-
-const dispatchRequest = async (url, method, data) => {
+const dispatchRequest = async (url, method, data, userId) => {
   try {
     const res = await axios({
       url: `${API_BASE}${url}`,
@@ -24,256 +23,44 @@ const dispatchRequest = async (url, method, data) => {
     return res.data;
   } catch (err) {
     console.warn(`Request to ${url} failed, enqueueing to localStorage:`, err);
-    const currentQ = loadQueue();
-    const updatedQ = addToQueue(currentQ, { url, method, data });
-    saveQueue(undefined, updatedQ);
+    if (userId) {
+      const currentQ = loadQueue();
+      const updatedQ = addToQueue(currentQ, { userId, url, method, data });
+      saveQueue(undefined, updatedQ);
+    }
     return null;
   }
 };
 
-const flushQueue = async () => {
-  const currentQ = loadQueue();
-  if (!currentQ.length) return;
-
-  let remainingQ = [...currentQ];
-  for (const item of currentQ) {
-    try {
-      await axios({
+const flushQueue = async (userId) => {
+  await flushUserQueue({
+    userId,
+    sendRequest: (item) =>
+      axios({
         url: `${API_BASE}${item.url}`,
         method: item.method,
         data: item.data,
         withCredentials: true,
-      });
-      remainingQ = removeFromQueue(remainingQ, item.id);
-      saveQueue(undefined, remainingQ);
-    } catch {
-      // Network might still be down, stop flushing and try next time
-      break;
-    }
-  }
-};
-
-// Priority tags and client IDs for direct Jamendo fetch
-const CLIENT_IDS = ["c9cb2a0a", "b6747d04"];
-const MOOD_TAGS = {
-  happy: ["happy", "upbeat", "pop"],
-  sad: ["sad", "acoustic", "slow", "piano"],
-  angry: ["angry", "rock", "metal"],
-  chill: ["relaxing", "chillout", "ambient", "lounge"],
-  uplifting: ["uplifting", "inspiring", "positive"],
-};
-
-// Safe fallback tracks (using verified SoundHelix streams, never 403)
-const SAFE_FALLBACKS = {
-  happy: [
-    {
-      _id: "fb_happy_1",
-      title: "Sunny Groove",
-      artist: "SoundHelix",
-      album: "Acoustic Joy",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300",
-      durationStr: "6:12",
-      mood: "happy",
-    },
-    {
-      _id: "fb_happy_2",
-      title: "Brisk Motion",
-      artist: "SoundHelix",
-      album: "Bright Horizons",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300",
-      durationStr: "7:05",
-      mood: "happy",
-    },
-    {
-      _id: "fb_happy_3",
-      title: "Joyful Flight",
-      artist: "SoundHelix",
-      album: "Elevation",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-      durationStr: "5:44",
-      mood: "happy",
-    },
-  ],
-  sad: [
-    {
-      _id: "fb_sad_1",
-      title: "Quiet Rain",
-      artist: "SoundHelix",
-      album: "Solitude",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=300",
-      durationStr: "5:02",
-      mood: "sad",
-    },
-    {
-      _id: "fb_sad_2",
-      title: "Distant Echo",
-      artist: "SoundHelix",
-      album: "Memories",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=300",
-      durationStr: "4:15",
-      mood: "sad",
-    },
-    {
-      _id: "fb_sad_3",
-      title: "Solitary Path",
-      artist: "SoundHelix",
-      album: "Still Water",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=300",
-      durationStr: "6:12",
-      mood: "sad",
-    },
-  ],
-  angry: [
-    {
-      _id: "fb_angry_1",
-      title: "Intense Drive",
-      artist: "SoundHelix",
-      album: "Fierce Velocity",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=300",
-      durationStr: "5:53",
-      mood: "angry",
-    },
-    {
-      _id: "fb_angry_2",
-      title: "Electric Surge",
-      artist: "SoundHelix",
-      album: "Overdrive",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300",
-      durationStr: "4:45",
-      mood: "angry",
-    },
-    {
-      _id: "fb_angry_3",
-      title: "Relentless Beat",
-      artist: "SoundHelix",
-      album: "Impact",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-      durationStr: "7:05",
-      mood: "angry",
-    },
-  ],
-  chill: [
-    {
-      _id: "fb_chill_1",
-      title: "Deliverance",
-      artist: "SoundHelix",
-      album: "Ambient Moments",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300",
-      durationStr: "6:12",
-      mood: "chill",
-    },
-    {
-      _id: "fb_chill_2",
-      title: "Gentle Night",
-      artist: "SoundHelix",
-      album: "Nocturne",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300",
-      durationStr: "7:05",
-      mood: "chill",
-    },
-    {
-      _id: "fb_chill_3",
-      title: "Twilight Reflection",
-      artist: "SoundHelix",
-      album: "Calm Horizon",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-      durationStr: "5:44",
-      mood: "chill",
-    },
-  ],
-  uplifting: [
-    {
-      _id: "fb_uplifting_1",
-      title: "Soaring Melody",
-      artist: "SoundHelix",
-      album: "Ascent",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-      durationStr: "5:44",
-      mood: "uplifting",
-    },
-    {
-      _id: "fb_uplifting_2",
-      title: "New Beginnings",
-      artist: "SoundHelix",
-      album: "Fresh Start",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300",
-      durationStr: "4:50",
-      mood: "uplifting",
-    },
-    {
-      _id: "fb_uplifting_3",
-      title: "Higher Ground",
-      artist: "SoundHelix",
-      album: "Clear Skies",
-      url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-      posterUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300",
-      durationStr: "7:05",
-      mood: "uplifting",
-    },
-  ],
-};
-
-const fetchJamendoDirect = async (mood) => {
-  const tags = MOOD_TAGS[mood] || [mood];
-  for (const clientId of CLIENT_IDS) {
-    for (const tag of tags) {
-      for (const param of ["fuzzytags", "tags"]) {
-        try {
-          const url = `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=15&${param}=${encodeURIComponent(tag)}&audioformat=mp32`;
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (data?.results?.length > 0) {
-            const valid = data.results.filter((t) => t.audio);
-            if (valid.length > 0) {
-              return valid.map((track) => {
-                const min = Math.floor((track.duration || 0) / 60);
-                const sec = Math.floor((track.duration || 0) % 60);
-                return {
-                  _id: String(track.id),
-                  title: track.name || "Untitled Track",
-                  artist: track.artist_name || "Unknown Artist",
-                  album: track.album_name || track.name || "Unknown Album",
-                  durationStr: `${min}:${sec < 10 ? "0" : ""}${sec}`,
-                  url: track.audio,
-                  posterUrl:
-                    track.image ||
-                    "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300",
-                  mood,
-                };
-              });
-            }
-          }
-        } catch {
-          // Continue to next param/tag
-        }
-      }
-    }
-  }
-  return null;
+      }),
+  });
 };
 
 export const SongContextProvider = ({ children }) => {
+  const { user } = useContext(AuthContext);
+  const userId = user?._id || user?.id || null;
+  const userIdRef = useRef(userId);
+
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
+
   const [songs, setSongs] = useState([]);
   const [currentSong, setCurrentSong] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [currentMood, setCurrentMoodState] = useState("happy");
+  const [retryCount, setRetryCount] = useState(0);
 
   // States for Settings and History
   const [autoplayEnabled, setAutoplayEnabled] = useState(true);
@@ -332,9 +119,23 @@ export const SongContextProvider = ({ children }) => {
     moodEngineRef.current.setSensitivity(sensitivity);
   }, [sensitivity]);
 
-  // Flush offline queue on mount and fetch initial histories
+  // Flush offline queue on login/mount and fetch initial histories
   useEffect(() => {
-    flushQueue();
+    if (!userId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.removeAttribute("src");
+      }
+      setSongs([]);
+      setCurrentSong(null);
+      setPlaying(false);
+      setMoodHistory([]);
+      setListeningHistory([]);
+      setError(null);
+      return;
+    }
+
+    flushQueue(userId);
 
     // Fetch recent mood history
     axios
@@ -374,10 +175,10 @@ export const SongContextProvider = ({ children }) => {
       })
       .catch(() => {});
 
-    const handleOnline = () => flushQueue();
+    const handleOnline = () => flushQueue(userIdRef.current);
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
-  }, []);
+  }, [userId]);
 
   // Update current playback time from PlayerCard
   const updatePlaybackTime = useCallback((seconds, dur) => {
@@ -401,7 +202,7 @@ export const SongContextProvider = ({ children }) => {
     dispatchRequest(`/api/events/play/${playId}/end`, "post", {
       secondsListened,
       endedBy,
-    });
+    }, userIdRef.current);
 
     if (endedTrack) {
       setListeningHistory((prev) =>
@@ -439,7 +240,7 @@ export const SongContextProvider = ({ children }) => {
     setCurrentMoodState((prevMood) => {
       if (prevMood === newMood) return prevMood;
 
-      dispatchRequest("/api/events/mood", "post", { mood: newMood, source });
+      dispatchRequest("/api/events/mood", "post", { mood: newMood, source }, userIdRef.current);
 
       setMoodHistory((prev) =>
         [{ mood: newMood, source, time: new Date() }, ...prev].slice(0, 7)
@@ -474,8 +275,17 @@ export const SongContextProvider = ({ children }) => {
 
   const setCurrentMood = manualSetMood;
 
-  // Fetch playlist for current mood
+  const retrySongs = useCallback(() => {
+    setRetryCount((c) => c + 1);
+  }, []);
+
+  // Fetch playlist for current mood (backend only, no placeholder tracks)
   useEffect(() => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+
     let isCancelled = false;
 
     const fetchSongs = async () => {
@@ -486,72 +296,49 @@ export const SongContextProvider = ({ children }) => {
         setRefreshing(true);
       }
 
-      let trackList = null;
-
       try {
         const response = await axios.get(
-          `${API_BASE}/api/songs/stream?mood=${currentMood}`,
+          `${API_BASE}/api/songs/stream?mood=${encodeURIComponent(currentMood)}`,
           { withCredentials: true }
         );
 
-        if (Array.isArray(response.data) && response.data.length > 0) {
-          const hasBrokenPixabay = response.data.some(
-            (s) => s.url && s.url.includes("cdn.pixabay.com")
-          );
-          const isLegacySmallFallback =
-            response.data.length <= 3 &&
-            response.data.some((s) => s._id && String(s._id).startsWith("fb_"));
+        if (isCancelled) return;
 
-          if (hasBrokenPixabay || isLegacySmallFallback) {
-            // Live Render backend is serving old cached data with 403 Pixabay URLs.
-            // Rescue with direct Jamendo API fetch so real audio plays immediately.
-            const direct = await fetchJamendoDirect(currentMood);
-            if (direct && direct.length > 0) {
-              trackList = direct;
-            } else {
-              // Direct Jamendo failed, replace broken Pixabay tracks with safe SoundHelix fallbacks
-              trackList = SAFE_FALLBACKS[currentMood] || SAFE_FALLBACKS.chill;
-            }
-          } else {
-            trackList = response.data;
+        if (Array.isArray(response.data) && response.data.length > 0) {
+          const trackList = response.data;
+          setSongs(trackList);
+          setCurrentSong((prev) => {
+            const stillInList = trackList.find((s) => s._id === prev?._id);
+            return stillInList || trackList[0];
+          });
+        } else {
+          if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.removeAttribute("src");
           }
+          setSongs([]);
+          setCurrentSong(null);
+          setPlaying(false);
+          setError("Songs are unavailable right now.");
         }
       } catch (err) {
-        console.warn("Backend song fetch failed, falling back to direct Jamendo:", err);
-      }
-
-      // If backend failed or returned empty, fetch directly from Jamendo
-      if (!trackList || trackList.length === 0) {
-        try {
-          const direct = await fetchJamendoDirect(currentMood);
-          if (direct && direct.length > 0) {
-            trackList = direct;
-          }
-        } catch (err) {
-          console.warn("Direct Jamendo fetch error:", err);
+        if (isCancelled) return;
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.removeAttribute("src");
+        }
+        setSongs([]);
+        setCurrentSong(null);
+        setPlaying(false);
+        setError(
+          err?.response?.data?.message || "Songs are unavailable right now."
+        );
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+          setRefreshing(false);
         }
       }
-
-      // Final bulletproof fallback: verified playable SoundHelix MP3s
-      if (!trackList || trackList.length === 0) {
-        trackList = SAFE_FALLBACKS[currentMood] || SAFE_FALLBACKS.chill;
-      }
-
-      if (isCancelled) return;
-
-      setSongs(trackList);
-
-      if (trackList.length > 0) {
-        setCurrentSong((prev) => {
-          const stillInList = trackList.find((s) => s._id === prev?._id);
-          return stillInList || trackList[0];
-        });
-      } else {
-        setCurrentSong(null);
-      }
-
-      setLoading(false);
-      setRefreshing(false);
     };
 
     fetchSongs();
@@ -559,11 +346,11 @@ export const SongContextProvider = ({ children }) => {
     return () => {
       isCancelled = true;
     };
-  }, [currentMood]);
+  }, [userId, currentMood, retryCount]);
 
   // Track Start of Song
   useEffect(() => {
-    if (!currentSong?._id) return;
+    if (!currentSong?._id || !userIdRef.current) return;
 
     // End previous active play if any
     endActivePlay("switched");
@@ -577,7 +364,7 @@ export const SongContextProvider = ({ children }) => {
       artist: currentSong.artist || "Unknown",
       mood: currentSong.mood || currentMood,
       durationSeconds: Math.round(durationRef.current || 0),
-    }).then((res) => {
+    }, userIdRef.current).then((res) => {
       if (res?._id) {
         activePlayEventIdRef.current = res._id;
       }
@@ -764,6 +551,7 @@ export const SongContextProvider = ({ children }) => {
         loading,
         refreshing,
         error,
+        retrySongs,
         playing,
         currentTime,
         duration,

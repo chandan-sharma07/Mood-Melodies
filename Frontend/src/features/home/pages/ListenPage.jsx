@@ -6,7 +6,7 @@ import QueueTable from "../components/QueueTable";
 import CameraColumn from "../components/CameraColumn";
 
 const ListenPage = () => {
-  const { loading, error } = useContext(SongContext);
+  const { loading, error, retrySongs } = useContext(SongContext);
   const isSlow = useSlowServerNotice(loading);
 
   if (loading) {
@@ -38,9 +38,28 @@ const ListenPage = () => {
           borderRadius: "var(--radius)",
           color: "var(--danger)",
           fontSize: "var(--font-sm)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--space-3)",
         }}
       >
-        Could not load tracks.
+        <span>{error}</span>
+        <button
+          type="button"
+          onClick={retrySongs}
+          style={{
+            padding: "6px 12px",
+            backgroundColor: "var(--surface)",
+            color: "var(--text)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius)",
+            fontSize: "var(--font-sm)",
+            cursor: "pointer",
+          }}
+        >
+          Retry
+        </button>
       </div>
     );
   }

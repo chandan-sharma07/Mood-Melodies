@@ -1,10 +1,8 @@
 // MediaPipe WASM
-export const WASM_PATH =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm";
+export const WASM_PATH = "/mediapipe/wasm";
 
 // Face Landmarker Model
-export const MODEL_PATH =
-  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+export const MODEL_PATH = "/models/face_landmarker.task";
 
 // MediaPipe Options
 export const FACE_OPTIONS = {

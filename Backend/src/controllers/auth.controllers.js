@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const userModels = require("../models/user.models");
 const MoodEvent = require("../models/moodEvent.model");
 const PlayEvent = require("../models/playEvent.model");
@@ -11,13 +12,50 @@ const BCRYPT_ROUNDS = 12;
 const DUMMY_PASSWORD_HASH =
   "$2b$12$Iu4UCcshPtvmAGMJihCVBOClt1THru/lMOz1R7frVozT/nuwZ5y2y";
 
-const isProduction = process.env.NODE_ENV === "production";
+const getCookieOptions = (env = process.env) => {
+  const isProd = env?.NODE_ENV === "production";
+  const rawSameSite = String(env?.COOKIE_SAMESITE || "lax")
+    .trim()
+    .toLowerCase();
+  const allowed = ["lax", "strict", "none"];
+  const sameSite = isProd
+    ? allowed.includes(rawSameSite)
+      ? rawSameSite
+      : "lax"
+    : "lax";
 
-const cookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  maxAge: 3 * 24 * 60 * 60 * 1000,
+  return {
+    httpOnly: true,
+    secure: isProd || sameSite === "none",
+    sameSite,
+    maxAge: 3 * 24 * 60 * 60 * 1000,
+  };
+};
+
+const getClearCookieOptions = (env = process.env) => {
+  const { httpOnly, secure, sameSite } = getCookieOptions(env);
+  return { httpOnly, secure, sameSite };
+};
+
+const THREE_DAYS_SECONDS = 3 * 24 * 60 * 60;
+
+const signAuthToken = (userId) =>
+  jwt.sign({ id: userId, jti: crypto.randomUUID() }, process.env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "3d",
+  });
+
+const getTokenBlacklistTiming = (decoded, nowMs = Date.now()) => {
+  if (decoded && typeof decoded.exp === "number") {
+    return {
+      expiresAt: new Date(decoded.exp * 1000),
+      ttlSeconds: Math.max(1, Math.ceil(decoded.exp - nowMs / 1000)),
+    };
+  }
+  return {
+    expiresAt: new Date(nowMs + THREE_DAYS_SECONDS * 1000),
+    ttlSeconds: THREE_DAYS_SECONDS,
+  };
 };
 
 const sanitizeUser = (user) => {
@@ -51,10 +89,8 @@ const registerUser = async (req, res) => {
       password: hashedPassword,
     });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "3d",
-    });
-    res.cookie("token", token, cookieOptions);
+    const token = signAuthToken(user._id);
+    res.cookie("token", token, getCookieOptions());
     res
       .status(200)
       .json({
@@ -88,10 +124,8 @@ const loginUser = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "3d",
-    });
-    res.cookie("token", token, cookieOptions);
+    const token = signAuthToken(user._id);
+    res.cookie("token", token, getCookieOptions());
     res
       .status(200)
       .json({
@@ -108,28 +142,49 @@ const loginUser = async (req, res) => {
 
 const logoutUser = async (req, res) => {
   try {
-    const token = req.cookies.token;
+    const token = req.cookies?.token;
 
-    if (!token) {
+    if (typeof token !== "string" || token.length === 0) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
-    const isBlacklisted = await blacklistModel.findOne({ token });
-    if (isBlacklisted) {
-      return res.status(401).json({ message: "Unauthorized" });
+    if (decoded && typeof decoded.jti === "string" && decoded.jti.length > 0) {
+      const redisKey = `bl:${decoded.jti}`;
+      const isBlacklistedInRedis = await redisClient.get(redisKey);
+      if (isBlacklistedInRedis === "blacklisted") {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const isBlacklisted = await blacklistModel.findOne({ jti: decoded.jti });
+      if (isBlacklisted) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const { expiresAt, ttlSeconds } = getTokenBlacklistTiming(decoded);
+      await blacklistModel.create({ jti: decoded.jti, expiresAt });
+      await redisClient.set(redisKey, "blacklisted", "EX", ttlSeconds);
     }
 
-    await blacklistModel.create({ token });
-    await redisClient.set(token, "blacklisted", "EX", 60 * 60 * 24 * 3);
-
-    res.clearCookie("token", cookieOptions);
+    res.clearCookie("token", getClearCookieOptions());
 
     return res.status(200).json({
       message: "User logged out successfully",
     });
   } catch (error) {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError" ||
+      error.name === "NotBeforeError"
+    ) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    if (error.code === 11000) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
     console.error(error);
     return res.status(500).json({
       message: "Error logging out user",
@@ -204,4 +259,8 @@ module.exports = {
   logoutUser,
   getMe,
   getRecommendedArtists,
+  signAuthToken,
+  getTokenBlacklistTiming,
+  getCookieOptions,
+  getClearCookieOptions,
 };

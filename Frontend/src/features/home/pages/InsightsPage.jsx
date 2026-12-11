@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { SongContext } from "../song.context";
 import { useSlowServerNotice } from "../../shared/hooks/useSlowServerNotice";
+import { API_BASE } from "../../shared/utils/apiBase";
 import {
   MOOD_COLORS,
   getMoodColor,
@@ -19,9 +20,6 @@ import {
   buildInsightSentence,
   prepareMoodByHourGrid,
 } from "../utils/insights.utils";
-
-const API_BASE =
-  import.meta.env.VITE_API_URL || "https://mood-melodies-backend.onrender.com";
 
 const InsightsPage = () => {
   const { timezone } = useContext(SongContext);

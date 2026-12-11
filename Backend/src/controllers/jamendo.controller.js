@@ -1,274 +1,222 @@
 const cache = require("../config/cache");
 
+const FRESH_TTL_SECONDS = 15 * 60;
+const STALE_TTL_SECONDS = 24 * 60 * 60;
+const UPSTREAM_TIMEOUT_MS = 4000;
+const MAX_UPSTREAM_ATTEMPTS = 3;
+const MIN_DURATION_SECONDS = 90;
+const MAX_DURATION_SECONDS = 360;
+
 const normalizeMood = (rawMood) => {
-    const mood = (rawMood || 'happy').toLowerCase().trim();
-    const knownTags = [
-        'happy', 'sad', 'angry', 'energetic', 'chill', 'romantic', 'relaxing',
-        'uplifting', 'melancholic', 'playful', 'motivational', 'dreamy', 'joyful',
-    ];
-    const match = knownTags.find((tag) => mood.includes(tag));
-    return match || 'happy';
+  const mood = (rawMood || "happy").toLowerCase().trim();
+  const knownTags = [
+    "happy",
+    "sad",
+    "angry",
+    "energetic",
+    "chill",
+    "romantic",
+    "relaxing",
+    "uplifting",
+    "melancholic",
+    "playful",
+    "motivational",
+    "dreamy",
+    "joyful",
+  ];
+  const match = knownTags.find((tag) => mood.includes(tag));
+  return match || "happy";
 };
 
 const shuffleArray = (array) => {
-    const arr = [...array];
-    for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
 };
 
 // Priority tags per mood for Jamendo API
 const MOOD_JAMENDO_TAGS = {
-    happy: ['happy', 'pop', 'upbeat'],
-    sad: ['melancholy', 'sad', 'piano', 'slow'],
-    melancholic: ['melancholy', 'sad', 'piano', 'slow'],
-    angry: ['angry', 'rock', 'metal'],
-    chill: ['chill', 'relaxing', 'ambient', 'lounge'],
-    relaxing: ['chill', 'relaxing', 'ambient', 'lounge'],
-    dreamy: ['chill', 'relaxing', 'ambient', 'lounge'],
-    uplifting: ['uplifting', 'inspiring', 'positive'],
-    energetic: ['uplifting', 'inspiring', 'dance'],
-    motivational: ['uplifting', 'inspiring', 'positive'],
+  happy: ["happy", "upbeat", "pop"],
+  sad: ["melancholy", "sad", "piano"],
+  melancholic: ["melancholy", "sad", "piano"],
+  angry: ["angry", "rock", "metal"],
+  chill: ["chill", "relaxing", "ambient"],
+  relaxing: ["chill", "relaxing", "ambient"],
+  dreamy: ["chill", "relaxing", "ambient"],
+  uplifting: ["uplifting", "inspiring", "positive"],
+  energetic: ["uplifting", "inspiring", "dance"],
+  motivational: ["uplifting", "inspiring", "positive"],
 };
 
-// High quality verified MP3 streams for offline/API fallback (100% playable, support byte ranges, never 403)
-const FALLBACK_CATALOG = {
-    chill: [
-        {
-            _id: "fb_chill_1",
-            title: "Deliverance",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300",
-            durationStr: "6:12",
-            mood: "chill"
-        },
-        {
-            _id: "fb_chill_2",
-            title: "Gentle Night",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300",
-            durationStr: "7:05",
-            mood: "chill"
-        },
-        {
-            _id: "fb_chill_3",
-            title: "Twilight Reflection",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=300",
-            durationStr: "5:44",
-            mood: "chill"
-        }
-    ],
-    happy: [
-        {
-            _id: "fb_happy_1",
-            title: "Sunny Day",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300",
-            durationStr: "7:05",
-            mood: "happy"
-        },
-        {
-            _id: "fb_happy_2",
-            title: "Bright Horizon",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300",
-            durationStr: "5:02",
-            mood: "happy"
-        },
-        {
-            _id: "fb_happy_3",
-            title: "Carefree Walk",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=300",
-            durationStr: "6:12",
-            mood: "happy"
-        }
-    ],
-    sad: [
-        {
-            _id: "fb_sad_1",
-            title: "Quiet Reflection",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=300",
-            durationStr: "5:02",
-            mood: "sad"
-        },
-        {
-            _id: "fb_sad_2",
-            title: "Melancholy Walk",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300",
-            durationStr: "5:44",
-            mood: "sad"
-        },
-        {
-            _id: "fb_sad_3",
-            title: "Distant Memory",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300",
-            durationStr: "5:53",
-            mood: "sad"
-        }
-    ],
-    angry: [
-        {
-            _id: "fb_angry_1",
-            title: "Driving Energy",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=300",
-            durationStr: "4:30",
-            mood: "angry"
-        },
-        {
-            _id: "fb_angry_2",
-            title: "Heavy Pulse",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-            durationStr: "5:53",
-            mood: "angry"
-        },
-        {
-            _id: "fb_angry_3",
-            title: "Electric Surge",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300",
-            durationStr: "4:45",
-            mood: "angry"
-        }
-    ],
-    uplifting: [
-        {
-            _id: "fb_uplifting_1",
-            title: "Soaring Melody",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1557672172-298e090bd0f1?auto=format&fit=crop&w=300",
-            durationStr: "5:44",
-            mood: "uplifting"
-        },
-        {
-            _id: "fb_uplifting_2",
-            title: "New Beginnings",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300",
-            durationStr: "4:50",
-            mood: "uplifting"
-        },
-        {
-            _id: "fb_uplifting_3",
-            title: "Higher Ground",
-            artist: "SoundHelix",
-            url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-            posterUrl: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=300",
-            durationStr: "7:05",
-            mood: "uplifting"
-        }
-    ]
-};
+function buildUpstreamAttempts(mood, clientId) {
+  const tags = MOOD_JAMENDO_TAGS[mood] || [mood];
+  const encodedClientId = encodeURIComponent(clientId);
+  const base = `https://api.jamendo.com/v3.0/tracks/?client_id=${encodedClientId}&format=json&limit=25&audioformat=mp32`;
 
-exports.streamSongs = async (req, res) => {
+  const multiFuzzy = `${base}&fuzzytags=${tags.map(encodeURIComponent).join("+")}`;
+  const primaryFuzzy = `${base}&fuzzytags=${encodeURIComponent(tags[0])}`;
+  const strictFallback = `${base}&tags=${encodeURIComponent(tags[1] || tags[0])}`;
+
+  return [...new Set([multiFuzzy, primaryFuzzy, strictFallback])].slice(
+    0,
+    MAX_UPSTREAM_ATTEMPTS
+  );
+}
+
+function filterValidTracks(results) {
+  if (!Array.isArray(results)) return [];
+  return results.filter((track) => {
+    if (!track || typeof track !== "object") return false;
+    if (typeof track.audio !== "string" || track.audio.trim().length === 0) {
+      return false;
+    }
+    if (typeof track.image !== "string" || track.image.trim().length === 0) {
+      return false;
+    }
+    const duration = Number(track.duration);
+    if (
+      !Number.isFinite(duration) ||
+      duration < MIN_DURATION_SECONDS ||
+      duration > MAX_DURATION_SECONDS
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function formatTrack(track, mood) {
+  const min = Math.floor(track.duration / 60);
+  const sec = Math.floor(track.duration % 60);
+  const durationStr = `${min}:${sec < 10 ? "0" : ""}${sec}`;
+
+  return {
+    _id: String(track.id),
+    title: track.name || "Untitled Track",
+    artist: track.artist_name || "Unknown Artist",
+    album: track.album_name || track.name || "Unknown Album",
+    durationStr,
+    url: track.audio,
+    posterUrl: track.image,
+    mood,
+  };
+}
+
+function createStreamSongs({
+  fetchImpl = fetch,
+  cacheStore = cache,
+  getEnv = () => process.env,
+} = {}) {
+  const inFlight = new Map();
+
+  return async (req, res) => {
     try {
-        const mood = normalizeMood(req.query.mood);
-        const cacheKey = `mood_songs:${mood}`;
+      const clientId = String(getEnv()?.JAMENDO_CLIENT_ID || "").trim();
+      if (!clientId) {
+        return res
+          .status(503)
+          .json({ message: "Music service is not configured" });
+      }
 
-        const cached = await cache.get(cacheKey);
-        if (cached) {
+      const mood = normalizeMood(req.query?.mood);
+      const freshKey = `mood_songs:${mood}`;
+      const staleKey = `mood_songs_stale:${mood}`;
+
+      const cachedFresh = await cacheStore.get(freshKey);
+      if (cachedFresh) {
+        try {
+          const parsed = JSON.parse(cachedFresh);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return res.status(200).json(shuffleArray(parsed));
+          }
+        } catch {
+          // fall through to fetch
+        }
+      }
+
+      let promise = inFlight.get(mood);
+      if (!promise) {
+        promise = (async () => {
+          const attempts = buildUpstreamAttempts(mood, clientId);
+          let formattedSongs = null;
+
+          for (const apiUrl of attempts) {
             try {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    return res.status(200).json(shuffleArray(parsed));
+              const response = await fetchImpl(apiUrl, {
+                signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+              });
+              if (!response.ok) continue;
+
+              const payload = await response.json();
+              if (
+                payload?.headers?.status === "success" &&
+                Array.isArray(payload.results) &&
+                payload.results.length > 0
+              ) {
+                const valid = filterValidTracks(payload.results);
+                if (valid.length > 0) {
+                  formattedSongs = valid.map((track) =>
+                    formatTrack(track, mood)
+                  );
+                  break;
                 }
+              }
             } catch {
-                // fall through to fetch
+              // Timeout or network error; try next upstream attempt
             }
-        }
+          }
 
-        const clientIds = [
-            process.env.JAMENDO_CLIENT_ID,
-            'c9cb2a0a',
-            'b6747d04',
-        ].filter(Boolean);
+          if (formattedSongs && formattedSongs.length > 0) {
+            const serialized = JSON.stringify(formattedSongs);
+            await Promise.all([
+              cacheStore.set(freshKey, serialized, "EX", FRESH_TTL_SECONDS),
+              cacheStore.set(staleKey, serialized, "EX", STALE_TTL_SECONDS),
+            ]);
+            return formattedSongs;
+          }
 
-        const tagsToTry = MOOD_JAMENDO_TAGS[mood] || [mood];
-        let data = null;
-
-        for (const clientId of clientIds) {
-            for (const tag of tagsToTry) {
-                for (const param of ['fuzzytags', 'tags']) {
-                    try {
-                        const apiUrl = `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=15&${param}=${encodeURIComponent(tag)}&audioformat=mp32`;
-                        const response = await fetch(apiUrl);
-                        if (!response.ok) continue;
-
-                        const temp = await response.json();
-                        if (
-                            temp.headers &&
-                            temp.headers.status === 'success' &&
-                            Array.isArray(temp.results) &&
-                            temp.results.length > 0
-                        ) {
-                            const valid = temp.results.filter((t) => t.audio);
-                            if (valid.length > 0) {
-                                data = { results: valid };
-                                break;
-                            }
-                        }
-                    } catch {
-                        // Try next param or tag
-                    }
-                }
-                if (data) break;
+          const cachedStale = await cacheStore.get(staleKey);
+          if (cachedStale) {
+            try {
+              const parsed = JSON.parse(cachedStale);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed;
+              }
+            } catch {
+              // ignore malformed stale copy
             }
-            if (data) break;
-        }
+          }
 
-        if (!data || !data.results || data.results.length === 0) {
-            const fallbackSongs = FALLBACK_CATALOG[mood] || FALLBACK_CATALOG.chill;
-            // Short 30s cache for fallbacks so real Jamendo tracks are retried quickly
-            await cache.set(cacheKey, JSON.stringify(fallbackSongs), "EX", 30);
-            return res.status(200).json(shuffleArray(fallbackSongs));
-        }
-
-        const formattedSongs = data.results.map((track) => {
-            const min = Math.floor((track.duration || 0) / 60);
-            const sec = Math.floor((track.duration || 0) % 60);
-            const durationStr = `${min}:${sec < 10 ? '0' : ''}${sec}`;
-
-            return {
-                _id: String(track.id),
-                title: track.name || "Untitled Track",
-                artist: track.artist_name || "Unknown Artist",
-                album: track.album_name || track.name || "Unknown Album",
-                durationStr,
-                url: track.audio,
-                posterUrl: track.image || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300',
-                mood: mood,
-            };
+          return null;
+        })().finally(() => {
+          inFlight.delete(mood);
         });
 
-        await cache.set(cacheKey, JSON.stringify(formattedSongs), "EX", 15 * 60);
-        return res.status(200).json(shuffleArray(formattedSongs));
-    } catch (error) {
-        console.error("Jamendo Fetch Error:", error);
-        return res.status(500).json({ error: "Error streaming songs" });
-    }
-};
+        inFlight.set(mood, promise);
+      }
 
+      const tracks = await promise;
+      if (!tracks || tracks.length === 0) {
+        return res
+          .status(503)
+          .json({ message: "Songs are unavailable right now" });
+      }
+
+      return res.status(200).json(shuffleArray(tracks));
+    } catch (error) {
+      console.error("Jamendo Fetch Error:", error);
+      return res.status(500).json({ message: "Error streaming songs" });
+    }
+  };
+}
+
+exports.streamSongs = createStreamSongs();
+exports.createStreamSongs = createStreamSongs;
 exports.normalizeMood = normalizeMood;
 exports.shuffleArray = shuffleArray;
+exports.buildUpstreamAttempts = buildUpstreamAttempts;
+exports.filterValidTracks = filterValidTracks;
+exports.formatTrack = formatTrack;

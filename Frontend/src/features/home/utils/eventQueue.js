@@ -22,6 +22,9 @@ export function computeEndedBy(reason, secondsListened = 0) {
 }
 
 export function addToQueue(queue = [], eventItem) {
+  if (!eventItem || !eventItem.userId) {
+    return Array.isArray(queue) ? [...queue] : [];
+  }
   const item = {
     id: `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     timestamp: Date.now(),
@@ -34,6 +37,11 @@ export function addToQueue(queue = [], eventItem) {
 
 export function removeFromQueue(queue = [], itemId) {
   return queue.filter((item) => item.id !== itemId);
+}
+
+export function filterQueueByUser(queue = [], userId) {
+  if (!userId || !Array.isArray(queue)) return [];
+  return queue.filter((item) => item && item.userId === userId);
 }
 
 export function loadQueue(storage = (typeof window !== "undefined" ? window.localStorage : null)) {
@@ -55,4 +63,50 @@ export function saveQueue(storage = (typeof window !== "undefined" ? window.loca
   } catch (e) {
     console.warn("Failed to persist event queue to storage:", e);
   }
+}
+
+export function clearQueue(storage = (typeof window !== "undefined" ? window.localStorage : null)) {
+  if (!storage) return;
+  try {
+    if (typeof storage.removeItem === "function") {
+      storage.removeItem(QUEUE_STORAGE_KEY);
+    } else {
+      storage.setItem(QUEUE_STORAGE_KEY, "[]");
+    }
+  } catch (e) {
+    console.warn("Failed to clear event queue from storage:", e);
+  }
+}
+
+export async function flushUserQueue({
+  userId,
+  storage = (typeof window !== "undefined" ? window.localStorage : null),
+  sendRequest,
+}) {
+  if (!userId || typeof sendRequest !== "function") {
+    return { flushed: 0, remaining: loadQueue(storage).length };
+  }
+
+  const currentQ = loadQueue(storage);
+  const matching = filterQueueByUser(currentQ, userId);
+  if (!matching.length) {
+    return { flushed: 0, remaining: currentQ.length };
+  }
+
+  let remainingQ = [...currentQ];
+  let flushed = 0;
+
+  for (const item of matching) {
+    try {
+      await sendRequest(item);
+      remainingQ = removeFromQueue(remainingQ, item.id);
+      saveQueue(storage, remainingQ);
+      flushed++;
+    } catch {
+      // Network might still be down, stop flushing and try next time
+      break;
+    }
+  }
+
+  return { flushed, remaining: remainingQ.length };
 }
