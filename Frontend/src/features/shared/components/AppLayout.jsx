@@ -1,7 +1,7 @@
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Play, Pause, SkipBack, SkipForward } from "lucide-react";
-import { AuthContext } from "../../auth/auth.context";
+import { AuthContext } from "../../auth/auth.context.js";
 import { SongContext } from "../../home/song.context";
 import { logout } from "../../auth/services/auth.api";
 import { clearQueue } from "../../home/utils/eventQueue";

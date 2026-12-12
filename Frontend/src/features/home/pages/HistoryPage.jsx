@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import MoodBadge from "../../shared/components/MoodBadge";
 import { useSlowServerNotice } from "../../shared/hooks/useSlowServerNotice";
@@ -47,7 +47,15 @@ const HistoryPage = () => {
   }, [activeTab, page, limit, from, to]);
 
   useEffect(() => {
-    fetchHistory();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        fetchHistory();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchHistory]);
 
   const handleTabChange = (tab) => {

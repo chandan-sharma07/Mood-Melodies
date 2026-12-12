@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { SongContext } from "../song.context";
 
 const QueueTable = () => {

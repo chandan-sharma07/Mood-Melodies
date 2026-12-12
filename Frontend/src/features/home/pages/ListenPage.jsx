@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { SongContext } from "../song.context";
 import { useSlowServerNotice } from "../../shared/hooks/useSlowServerNotice";
 import PlayerView from "../components/PlayerView";

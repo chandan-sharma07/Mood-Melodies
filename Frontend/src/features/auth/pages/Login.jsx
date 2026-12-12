@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { login } from "../services/auth.api";
-import { AuthContext } from "../auth.context";
+import { AuthContext } from "../auth.context.js";
 import "../style/login.scss";
 
 const Login = () => {
@@ -72,7 +72,7 @@ const Login = () => {
         </form>
 
         <p className="auth-footer">
-          Need an account? <Link to="/register">Register</Link>
+          Need an account? <Link to="/register">Register</Link> · <Link to="/privacy">Privacy</Link>
         </p>
       </div>
     </div>

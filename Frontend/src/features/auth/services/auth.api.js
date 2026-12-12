@@ -29,3 +29,8 @@ export const logout = async () => {
   const { data } = await api.post("/logout");
   return data;
 };
+
+export const deleteMe = async (password) => {
+  const { data } = await api.delete("/me", { data: { password } });
+  return data;
+};

@@ -1,9 +1,13 @@
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import axios from "axios";
 import { SongContext } from "./song.context.js";
-import { AuthContext } from "../auth/auth.context.jsx";
+import { AuthContext } from "../auth/auth.context.js";
 import { API_BASE } from "../shared/utils/apiBase.js";
 import { MoodEngine } from "../expression/utils/moodEngine.js";
+import {
+  getInitialCameraEnabled,
+  saveCameraEnabled,
+} from "../expression/utils/cameraConsent.js";
 import {
   computeEndedBy,
   addToQueue,
@@ -60,7 +64,17 @@ export const SongContextProvider = ({ children }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [currentMood, setCurrentMoodState] = useState("happy");
+  const [lastCameraMoodId, setLastCameraMoodId] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
+
+  // Persistent audio playback controller (survives route navigation)
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolumeState] = useState(1);
+  const [muted, setMutedState] = useState(false);
+  const [playbackError, setPlaybackError] = useState(null);
 
   // States for Settings and History
   const [autoplayEnabled, setAutoplayEnabled] = useState(true);
@@ -73,14 +87,9 @@ export const SongContextProvider = ({ children }) => {
       ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
       : "UTC";
 
-  const [cameraEnabled, setCameraEnabledState] = useState(() => {
-    try {
-      const saved = localStorage.getItem("mm_camera_enabled");
-      return saved !== null ? saved === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  const [cameraEnabled, setCameraEnabledState] = useState(() =>
+    getInitialCameraEnabled()
+  );
 
   const [timezone, setTimezoneState] = useState(() => {
     try {
@@ -91,17 +100,18 @@ export const SongContextProvider = ({ children }) => {
   });
 
   const setCameraEnabled = useCallback((val) => {
-    setCameraEnabledState(val);
-    try {
-      localStorage.setItem("mm_camera_enabled", String(val));
-    } catch {}
+    const next = Boolean(val);
+    setCameraEnabledState(next);
+    saveCameraEnabled(next);
   }, []);
 
   const setTimezone = useCallback((tz) => {
     setTimezoneState(tz);
     try {
       localStorage.setItem("mm_timezone", tz);
-    } catch {}
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const moodEngineRef = useRef(
@@ -113,6 +123,25 @@ export const SongContextProvider = ({ children }) => {
   const activeTrackRef = useRef(null);
   const secondsListenedRef = useRef(0);
   const durationRef = useRef(0);
+  const hasLoadedSongsRef = useRef(false);
+  const currentMoodRef = useRef(currentMood);
+  const currentSongRef = useRef(currentSong);
+  const lastCameraMoodIdRef = useRef(null);
+
+  useEffect(() => {
+    currentMoodRef.current = currentMood;
+  }, [currentMood]);
+
+  useEffect(() => {
+    currentSongRef.current = currentSong;
+  }, [currentSong]);
+
+  // Ensure Audio instance exists on client
+  useEffect(() => {
+    if (!audioRef.current && typeof Audio !== "undefined") {
+      audioRef.current = new Audio();
+    }
+  }, []);
 
   // Sync sensitivity into moodEngine
   useEffect(() => {
@@ -122,17 +151,27 @@ export const SongContextProvider = ({ children }) => {
   // Flush offline queue on login/mount and fetch initial histories
   useEffect(() => {
     if (!userId) {
+      hasLoadedSongsRef.current = false;
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.removeAttribute("src");
       }
-      setSongs([]);
-      setCurrentSong(null);
-      setPlaying(false);
-      setMoodHistory([]);
-      setListeningHistory([]);
-      setError(null);
-      return;
+      let cancelled = false;
+      Promise.resolve().then(() => {
+        if (cancelled) return;
+        setSongs([]);
+        setCurrentSong(null);
+        setPlaying(false);
+        setMoodHistory([]);
+        setListeningHistory([]);
+        lastCameraMoodIdRef.current = null;
+        setLastCameraMoodId(null);
+        setError(null);
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     flushQueue(userId);
@@ -199,10 +238,15 @@ export const SongContextProvider = ({ children }) => {
     activeTrackRef.current = null;
     secondsListenedRef.current = 0;
 
-    dispatchRequest(`/api/events/play/${playId}/end`, "post", {
-      secondsListened,
-      endedBy,
-    }, userIdRef.current);
+    dispatchRequest(
+      `/api/events/play/${playId}/end`,
+      "post",
+      {
+        secondsListened,
+        endedBy,
+      },
+      userIdRef.current
+    );
 
     if (endedTrack) {
       setListeningHistory((prev) =>
@@ -210,6 +254,11 @@ export const SongContextProvider = ({ children }) => {
       );
     }
   }, []);
+
+  const endActivePlayRef = useRef(endActivePlay);
+  useEffect(() => {
+    endActivePlayRef.current = endActivePlay;
+  }, [endActivePlay]);
 
   // Handle pagehide for beacon unload
   useEffect(() => {
@@ -236,17 +285,31 @@ export const SongContextProvider = ({ children }) => {
 
   // Apply mood change and log it to backend (never on page load)
   const applyMoodChange = useCallback((newMood, source = "camera") => {
-    if (!newMood) return;
-    setCurrentMoodState((prevMood) => {
-      if (prevMood === newMood) return prevMood;
+    if (!newMood || currentMoodRef.current === newMood) return;
 
-      dispatchRequest("/api/events/mood", "post", { mood: newMood, source }, userIdRef.current);
+    currentMoodRef.current = newMood;
+    setCurrentMoodState(newMood);
+    lastCameraMoodIdRef.current = null;
+    setLastCameraMoodId(null);
 
-      setMoodHistory((prev) =>
-        [{ mood: newMood, source, time: new Date() }, ...prev].slice(0, 7)
-      );
+    setMoodHistory((prev) =>
+      [{ mood: newMood, source, time: new Date() }, ...prev].slice(0, 7)
+    );
 
-      return newMood;
+    dispatchRequest(
+      "/api/events/mood",
+      "post",
+      { mood: newMood, source },
+      userIdRef.current
+    ).then((res) => {
+      if (
+        source === "camera" &&
+        res?._id &&
+        currentMoodRef.current === newMood
+      ) {
+        lastCameraMoodIdRef.current = res._id;
+        setLastCameraMoodId(res._id);
+      }
     });
   }, []);
 
@@ -273,6 +336,26 @@ export const SongContextProvider = ({ children }) => {
     [applyMoodChange]
   );
 
+  // Correct the last camera-detected mood event, then apply manual override
+  const correctCurrentMood = useCallback(
+    (mood) => {
+      if (!mood) return;
+      const moodEventId = lastCameraMoodIdRef.current;
+      if (moodEventId) {
+        lastCameraMoodIdRef.current = null;
+        setLastCameraMoodId(null);
+        dispatchRequest(
+          `/api/events/mood/${moodEventId}/correct`,
+          "patch",
+          { mood },
+          userIdRef.current
+        );
+      }
+      manualSetMood(mood);
+    },
+    [manualSetMood]
+  );
+
   const setCurrentMood = manualSetMood;
 
   const retrySongs = useCallback(() => {
@@ -282,15 +365,14 @@ export const SongContextProvider = ({ children }) => {
   // Fetch playlist for current mood (backend only, no placeholder tracks)
   useEffect(() => {
     if (!userId) {
-      setLoading(false);
-      return;
+      return undefined;
     }
 
     let isCancelled = false;
 
     const fetchSongs = async () => {
       setError(null);
-      if (songs.length === 0) {
+      if (!hasLoadedSongsRef.current) {
         setLoading(true);
       } else {
         setRefreshing(true);
@@ -306,6 +388,7 @@ export const SongContextProvider = ({ children }) => {
 
         if (Array.isArray(response.data) && response.data.length > 0) {
           const trackList = response.data;
+          hasLoadedSongsRef.current = true;
           setSongs(trackList);
           setCurrentSong((prev) => {
             const stillInList = trackList.find((s) => s._id === prev?._id);
@@ -341,7 +424,11 @@ export const SongContextProvider = ({ children }) => {
       }
     };
 
-    fetchSongs();
+    Promise.resolve().then(() => {
+      if (!isCancelled) {
+        fetchSongs();
+      }
+    });
 
     return () => {
       isCancelled = true;
@@ -349,27 +436,33 @@ export const SongContextProvider = ({ children }) => {
   }, [userId, currentMood, retryCount]);
 
   // Track Start of Song
+  const currentSongId = currentSong?._id || null;
   useEffect(() => {
-    if (!currentSong?._id || !userIdRef.current) return;
+    const song = currentSongRef.current;
+    if (!currentSongId || !song || !userIdRef.current) return;
 
-    // End previous active play if any
-    endActivePlay("switched");
+    endActivePlayRef.current("switched");
 
-    activeTrackRef.current = currentSong;
+    activeTrackRef.current = song;
     secondsListenedRef.current = 0;
 
-    dispatchRequest("/api/events/play", "post", {
-      trackId: currentSong._id,
-      title: currentSong.title,
-      artist: currentSong.artist || "Unknown",
-      mood: currentSong.mood || currentMood,
-      durationSeconds: Math.round(durationRef.current || 0),
-    }, userIdRef.current).then((res) => {
+    dispatchRequest(
+      "/api/events/play",
+      "post",
+      {
+        trackId: song._id,
+        title: song.title,
+        artist: song.artist || "Unknown",
+        mood: song.mood || currentMoodRef.current,
+        durationSeconds: Math.round(durationRef.current || 0),
+      },
+      userIdRef.current
+    ).then((res) => {
       if (res?._id) {
         activePlayEventIdRef.current = res._id;
       }
     });
-  }, [currentSong?._id]);
+  }, [currentSongId]);
 
   const playSong = useCallback(
     (songId) => {
@@ -408,15 +501,6 @@ export const SongContextProvider = ({ children }) => {
     [songs, currentSong, endActivePlay]
   );
 
-  // Persistent audio playback controller (survives route navigation)
-  const audioRef = useRef(typeof Audio !== "undefined" ? new Audio() : null);
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(1);
-  const [muted, setMutedState] = useState(false);
-  const [playbackError, setPlaybackError] = useState(null);
-
   // Sync volume & muted states with audio element
   useEffect(() => {
     const audio = audioRef.current;
@@ -426,16 +510,25 @@ export const SongContextProvider = ({ children }) => {
   }, [volume, muted]);
 
   // Audio track playback & events
+  const currentSongUrl = currentSong?.url || null;
   useEffect(() => {
+    if (!audioRef.current && typeof Audio !== "undefined") {
+      audioRef.current = new Audio();
+    }
     const audio = audioRef.current;
-    if (!audio || !currentSong?.url) return;
+    if (!audio || !currentSongUrl) return undefined;
 
-    setPlaybackError(null);
+    let cancelled = false;
     audio.pause();
-    audio.src = currentSong.url;
+    audio.src = currentSongUrl;
     audio.currentTime = 0;
-    setCurrentTime(0);
-    setDuration(0);
+
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setPlaybackError(null);
+      setCurrentTime(0);
+      setDuration(0);
+    });
 
     const onLoaded = () => {
       const dur = audio.duration || 0;
@@ -473,9 +566,11 @@ export const SongContextProvider = ({ children }) => {
     };
 
     const onError = () => {
-      console.warn("Audio loading error for URL:", currentSong.url);
+      console.warn("Audio loading error for URL:", currentSongUrl);
       setPlaying(false);
-      setPlaybackError("Audio track could not be loaded. Click next or choose another track.");
+      setPlaybackError(
+        "Audio track could not be loaded. Click next or choose another track."
+      );
     };
 
     audio.addEventListener("loadedmetadata", onLoaded);
@@ -489,6 +584,7 @@ export const SongContextProvider = ({ children }) => {
     audio.load();
 
     return () => {
+      cancelled = true;
       audio.removeEventListener("loadedmetadata", onLoaded);
       audio.removeEventListener("canplay", onLoaded);
       audio.removeEventListener("timeupdate", onTimeUpdate);
@@ -497,19 +593,20 @@ export const SongContextProvider = ({ children }) => {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [currentSong?._id, currentSong?.url, autoplayEnabled, playNext]);
+  }, [currentSongId, currentSongUrl, autoplayEnabled, playNext]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio || !currentSong?.url) return;
+    if (!audio || !currentSongUrl) return;
     setPlaybackError(null);
 
     if (audio.paused) {
       if (!audio.src || audio.src === window.location.href || audio.error) {
-        audio.src = currentSong.url;
+        audio.src = currentSongUrl;
         audio.load();
       }
-      audio.play()
+      audio
+        .play()
         .then(() => {
           setPlaying(true);
           setPlaybackError(null);
@@ -523,7 +620,7 @@ export const SongContextProvider = ({ children }) => {
       audio.pause();
       setPlaying(false);
     }
-  }, [currentSong?.url]);
+  }, [currentSongUrl]);
 
   const seekTo = useCallback((seconds) => {
     const audio = audioRef.current;
@@ -533,11 +630,14 @@ export const SongContextProvider = ({ children }) => {
     secondsListenedRef.current = seconds;
   }, []);
 
-  const handleVolume = useCallback((val) => {
-    setVolumeState(val);
-    if (val === 0) setMutedState(true);
-    else if (muted) setMutedState(false);
-  }, [muted]);
+  const handleVolume = useCallback(
+    (val) => {
+      setVolumeState(val);
+      if (val === 0) setMutedState(true);
+      else if (muted) setMutedState(false);
+    },
+    [muted]
+  );
 
   const toggleMute = useCallback(() => {
     setMutedState((prev) => !prev);
@@ -568,6 +668,8 @@ export const SongContextProvider = ({ children }) => {
         updatePlaybackTime,
         setCurrentMood,
         manualSetMood,
+        correctCurrentMood,
+        lastCameraMoodId,
         processFaceDetection,
         currentMood,
         autoplayEnabled,

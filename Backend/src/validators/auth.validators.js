@@ -37,7 +37,14 @@ const loginSchema = z.object({
     .max(72, "Password must be 72 characters or fewer"),
 });
 
+const deleteAccountSchema = z.object({
+  password: requiredString("Password")
+    .min(1, "Password is required")
+    .max(72, "Password must be 72 characters or fewer"),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
+  deleteAccountSchema,
 };

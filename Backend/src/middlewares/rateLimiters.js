@@ -11,6 +11,12 @@ function loginKeyGenerator(req) {
   return `${ip}:${email}`;
 }
 
+function deleteAccountKeyGenerator(req) {
+  const ip = req.ip ? ipKeyGenerator(req.ip) : "unknown";
+  const userId = req.user?.id ? String(req.user.id) : "";
+  return `${ip}:${userId}`;
+}
+
 function createRateLimiters() {
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -20,6 +26,16 @@ function createRateLimiters() {
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Too many login attempts, please try again later." },
+  });
+
+  const deleteAccountLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    skipSuccessfulRequests: true,
+    keyGenerator: deleteAccountKeyGenerator,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many account deletion attempts, please try again later." },
   });
 
   const registerLimiter = rateLimit({
@@ -38,7 +54,7 @@ function createRateLimiters() {
     message: { message: "Too many requests, please try again later." },
   });
 
-  return { loginLimiter, registerLimiter, restLimiter };
+  return { loginLimiter, deleteAccountLimiter, registerLimiter, restLimiter };
 }
 
 const defaultLimiters = createRateLimiters();
@@ -47,5 +63,6 @@ module.exports = {
   ...defaultLimiters,
   createRateLimiters,
   loginKeyGenerator,
+  deleteAccountKeyGenerator,
   normalizeEmailForRateLimit,
 };

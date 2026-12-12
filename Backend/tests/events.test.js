@@ -10,6 +10,7 @@ const {
   SUPPORTED_MOODS,
   DAILY_EVENT_CAP,
   moodSchema,
+  correctMoodSchema,
   playStartSchema,
   playEndSchema,
   getUtcDayBounds,
@@ -69,6 +70,7 @@ describe("CSV Utility pure functions", () => {
       {
         mood: "happy",
         source: "camera",
+        correctedTo: "chill",
         createdAt: new Date("2026-10-10T12:00:00Z"),
       },
     ];
@@ -90,6 +92,7 @@ describe("CSV Utility pure functions", () => {
 
     assert.equal(lines.length, 3);
     assert.ok(lines[0].includes("Type"));
+    assert.ok(lines[0].includes("CorrectedTo"));
     assert.ok(lines[0].includes("EndedBy"));
     assert.ok(lines[1].includes('"play"'));
     assert.ok(lines[1].includes('"Song One"'));
@@ -97,6 +100,7 @@ describe("CSV Utility pure functions", () => {
     assert.ok(lines[2].includes('"mood"'));
     assert.ok(lines[2].includes('"happy"'));
     assert.ok(lines[2].includes('"camera"'));
+    assert.ok(lines[2].includes('"chill"'));
   });
 });
 
@@ -108,6 +112,8 @@ describe("Event controller validation limits", () => {
       assert.equal(moodSchema.safeParse({ mood, source: "manual" }).success, true);
     }
     assert.equal(moodSchema.safeParse({ mood: "excited", source: "manual" }).success, false);
+    assert.equal(correctMoodSchema.safeParse({ mood: "chill" }).success, true);
+    assert.equal(correctMoodSchema.safeParse({ mood: "excited" }).success, false);
   });
 
   it("trims strings and enforces playStartSchema / playEndSchema bounds", () => {

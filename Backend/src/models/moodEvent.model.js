@@ -16,6 +16,11 @@ const moodEventSchema = new mongoose.Schema(
       enum: ["camera", "manual"],
       required: true,
     },
+    correctedTo: {
+      type: String,
+      enum: ["happy", "sad", "angry", "chill", "uplifting", null],
+      default: null,
+    },
     createdAt: {
       type: Date,
       default: Date.now,

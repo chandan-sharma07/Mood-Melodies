@@ -1,7 +1,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const bcrypt = require("bcrypt");
-const { registerSchema, loginSchema } = require("../src/validators/auth.validators");
+const { registerSchema, loginSchema, deleteAccountSchema } = require("../src/validators/auth.validators");
 const { planEmailNormalization } = require("../scripts/normalize-emails");
 
 describe("Auth zod validators", () => {
@@ -114,6 +114,13 @@ describe("Auth zod validators", () => {
       }).success,
       false
     );
+  });
+
+  it("deleteAccountSchema accepts non-empty string passwords up to 72 chars and rejects non-strings", () => {
+    assert.equal(deleteAccountSchema.safeParse({ password: "Password123!" }).success, true);
+    assert.equal(deleteAccountSchema.safeParse({ password: "" }).success, false);
+    assert.equal(deleteAccountSchema.safeParse({ password: { $ne: "" } }).success, false);
+    assert.equal(deleteAccountSchema.safeParse({ password: "a".repeat(73) }).success, false);
   });
 });
 

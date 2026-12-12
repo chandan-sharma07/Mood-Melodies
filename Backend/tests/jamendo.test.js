@@ -3,9 +3,12 @@ const assert = require("node:assert/strict");
 const {
   createStreamSongs,
   buildUpstreamAttempts,
+  buildCuratedUrl,
+  mixCuratedAndDiscovery,
   filterValidTracks,
   formatTrack,
 } = require("../src/controllers/jamendo.controller");
+const { makeBlockKey } = require("../src/utils/trackBlocklist.utils");
 
 function makeMemoryCache() {
   const store = new Map();
@@ -80,6 +83,8 @@ describe("Jamendo track filters and URL builder", () => {
         duration: 125,
         audio: "https://mp3d.jamendo.com/track.mp3",
         image: "https://usercontent.jamendo.com/cover.jpg",
+        license_ccurl: "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+        shareurl: "https://www.jamendo.com/track/42",
       },
       "happy"
     );
@@ -91,8 +96,33 @@ describe("Jamendo track filters and URL builder", () => {
       durationStr: "2:05",
       url: "https://mp3d.jamendo.com/track.mp3",
       posterUrl: "https://usercontent.jamendo.com/cover.jpg",
+      licenseUrl: "http://creativecommons.org/licenses/by-nc-sa/3.0/",
+      shareUrl: "https://www.jamendo.com/track/42",
       mood: "happy",
     });
+  });
+
+  it("buildCuratedUrl passes comma-separated ids in one request", () => {
+    assert.equal(buildCuratedUrl([], "cid"), null);
+    const url = buildCuratedUrl(["101", "202", "303"], "my-cid");
+    assert.ok(url.includes("id=101,202,303"));
+    assert.ok(url.includes("limit=3"));
+  });
+
+  it("mixCuratedAndDiscovery merges ~70% curated + ~30% discovery without duplicates", () => {
+    const discovery = Array.from({ length: 10 }, (_, i) => ({ _id: `d-${i}` }));
+    assert.equal(mixCuratedAndDiscovery([], discovery).length, 10);
+
+    const curated = [
+      ...Array.from({ length: 7 }, (_, i) => ({ _id: `c-${i}` })),
+    ];
+    const mixed = mixCuratedAndDiscovery(curated, [...curated.slice(0, 2), ...discovery], 0.7);
+    const ids = mixed.map((t) => t._id);
+    assert.equal(new Set(ids).size, ids.length);
+    const curatedCount = ids.filter((id) => id.startsWith("c-")).length;
+    const discoveryCount = ids.filter((id) => id.startsWith("d-")).length;
+    assert.equal(curatedCount, 7);
+    assert.equal(discoveryCount, 3);
   });
 });
 
@@ -148,6 +178,8 @@ describe("Jamendo streamSongs single-flight, caching, and error handling", () =>
       },
       cacheStore,
       getEnv: () => ({ JAMENDO_CLIENT_ID: "cid-123" }),
+      getCuratedIds: () => [],
+      getBlockedTrackKeys: async () => new Set(),
     });
 
     const responses = Array.from({ length: 5 }, () => makeRes());
@@ -179,6 +211,8 @@ describe("Jamendo streamSongs single-flight, caching, and error handling", () =>
       },
       cacheStore,
       getEnv: () => ({ JAMENDO_CLIENT_ID: "cid-123" }),
+      getCuratedIds: () => [],
+      getBlockedTrackKeys: async () => new Set(),
     });
 
     // No fresh and no stale -> 503 after at most 3 attempts
@@ -202,5 +236,72 @@ describe("Jamendo streamSongs single-flight, caching, and error handling", () =>
     assert.equal(fetchCalls, 3);
     assert.equal(resStale.statusCode, 200);
     assert.equal(resStale.body[0]._id, "stale-1");
+  });
+
+  it("caches curated tracks for 6h and excludes blocked tracks", async () => {
+    const cacheStore = makeMemoryCache();
+    const fetchedUrls = [];
+    const streamSongs = createStreamSongs({
+      fetchImpl: async (url) => {
+        fetchedUrls.push(url);
+        if (url.includes("id=c1,c2")) {
+          return {
+            ok: true,
+            json: async () => ({
+              headers: { status: "success" },
+              results: [
+                {
+                  id: "c1",
+                  name: "Curated Keep",
+                  artist_name: "A1",
+                  duration: 180,
+                  audio: "https://mp3d.jamendo.com/c1.mp3",
+                  image: "https://usercontent.jamendo.com/c1.jpg",
+                  license_ccurl: "https://creativecommons.org/licenses/by/3.0/",
+                  shareurl: "https://www.jamendo.com/track/c1",
+                },
+                {
+                  id: "c2",
+                  name: "Curated Blocked",
+                  artist_name: "A2",
+                  duration: 180,
+                  audio: "https://mp3d.jamendo.com/c2.mp3",
+                  image: "https://usercontent.jamendo.com/c2.jpg",
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            headers: { status: "success" },
+            results: [
+              {
+                id: "d1",
+                name: "Disc 1",
+                artist_name: "A3",
+                duration: 200,
+                audio: "https://mp3d.jamendo.com/d1.mp3",
+                image: "https://usercontent.jamendo.com/d1.jpg",
+              },
+            ],
+          }),
+        };
+      },
+      cacheStore,
+      getEnv: () => ({ JAMENDO_CLIENT_ID: "cid-123" }),
+      getCuratedIds: () => ["c1", "c2"],
+      getBlockedTrackKeys: async () => new Set([makeBlockKey("c2", "happy")]),
+    });
+
+    const res = makeRes();
+    await streamSongs({ query: { mood: "happy" } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(cacheStore.store.get("curated_songs:happy").ttlSeconds, 6 * 60 * 60);
+    const ids = res.body.map((t) => t._id);
+    assert.ok(ids.includes("c1"));
+    assert.ok(ids.includes("d1"));
+    assert.equal(ids.includes("c2"), false);
   });
 });

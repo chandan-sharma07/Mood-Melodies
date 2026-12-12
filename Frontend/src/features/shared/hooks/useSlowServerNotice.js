@@ -1,23 +1,20 @@
 import { useState, useEffect } from "react";
 
 export function useSlowServerNotice(isLoading, timeoutMs = 4000) {
-  const [isSlow, setIsSlow] = useState(false);
+  const [slowTriggered, setSlowTriggered] = useState(false);
 
   useEffect(() => {
-    let timer;
-    if (isLoading) {
-      setIsSlow(false);
-      timer = setTimeout(() => {
-        setIsSlow(true);
-      }, timeoutMs);
-    } else {
-      setIsSlow(false);
-    }
+    if (!isLoading) return undefined;
+
+    const timer = setTimeout(() => {
+      setSlowTriggered(true);
+    }, timeoutMs);
 
     return () => {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
+      setSlowTriggered(false);
     };
   }, [isLoading, timeoutMs]);
 
-  return isSlow;
+  return Boolean(isLoading && slowTriggered);
 }

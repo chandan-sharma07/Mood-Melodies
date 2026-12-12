@@ -1,5 +1,3 @@
-import React from "react";
-
 const moodColors = {
   happy: "var(--mood-happy)",
   sad: "var(--mood-sad)",

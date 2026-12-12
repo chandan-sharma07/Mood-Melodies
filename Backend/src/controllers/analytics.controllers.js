@@ -2,10 +2,12 @@ const mongoose = require("mongoose");
 const { z } = require("zod");
 const MoodEvent = require("../models/moodEvent.model");
 const PlayEvent = require("../models/playEvent.model");
+const logger = require("../utils/logger");
 const {
   isValidTimeZone,
   parseRange,
   zeroFillDailyListening,
+  computeCameraAccuracy,
 } = require("../utils/analytics.utils");
 
 const summaryQuerySchema = z.object({
@@ -17,12 +19,12 @@ async function getAnalyticsSummary(req, res) {
   const parsed = summaryQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({
-      error: parsed.error.issues[0]?.message || "Invalid analytics query parameters",
+      message: parsed.error.issues[0]?.message || "Invalid analytics query parameters",
     });
   }
 
   if (!mongoose.Types.ObjectId.isValid(req.user?.id)) {
-    return res.status(401).json({ error: "Unauthorized" });
+    return res.status(401).json({ message: "Unauthorized" });
   }
 
   try {
@@ -40,7 +42,7 @@ async function getAnalyticsSummary(req, res) {
       createdAt: { $gte: bounds.from, $lte: bounds.to },
     };
 
-    const [playFacets, moodDistribution, moodByHour] = await Promise.all([
+    const [playFacets, moodDistribution, moodByHour, cameraStats] = await Promise.all([
       PlayEvent.aggregate([
         { $match: playMatch },
         {
@@ -197,10 +199,29 @@ async function getAnalyticsSummary(req, res) {
         },
         { $sort: { weekday: 1, hour: 1 } },
       ]),
+      MoodEvent.aggregate([
+        { $match: { ...moodMatch, source: "camera" } },
+        {
+          $group: {
+            _id: null,
+            cameraEvents: { $sum: 1 },
+            corrected: {
+              $sum: {
+                $cond: [{ $ne: [{ $ifNull: ["$correctedTo", null] }, null] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]),
     ]);
 
     const playSummary = playFacets[0] || {};
     const rawTotals = (playSummary.totals || [])[0] || {};
+    const camRow = cameraStats[0] || {};
+    const cameraAccuracy = computeCameraAccuracy(
+      camRow.cameraEvents || 0,
+      camRow.corrected || 0
+    );
     const totals = {
       tracksPlayed: rawTotals.tracksPlayed || 0,
       minutesListened: rawTotals.minutesListened || 0,
@@ -220,10 +241,11 @@ async function getAnalyticsSummary(req, res) {
       ),
       skipRateByMood: playSummary.skipRateByMood || [],
       topArtists: playSummary.topArtists || [],
+      cameraAccuracy,
     });
-  } catch {
-    console.error("getAnalyticsSummary failed");
-    return res.status(500).json({ error: "Failed to fetch analytics summary" });
+  } catch (error) {
+    logger.error("getAnalyticsSummary failed", { requestId: req.id, error });
+    return res.status(500).json({ message: "Failed to fetch analytics summary" });
   }
 }
 

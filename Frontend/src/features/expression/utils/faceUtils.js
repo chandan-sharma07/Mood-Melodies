@@ -1,4 +1,5 @@
 import { THRESHOLD } from "./constants";
+import { applyBaseline } from "./calibration";
 
 
 export const getScore = (blendShapes, name) => {
@@ -7,28 +8,24 @@ export const getScore = (blendShapes, name) => {
   );
 };
 
-export const getExpression = (blendShapes) => {
+export const getExpression = (blendShapes, baseline = null) => {
+  const adjusted = baseline ? applyBaseline(blendShapes, baseline) : blendShapes;
+
   const smile =
-    (getScore(blendShapes, "mouthSmileLeft") +
-      getScore(blendShapes, "mouthSmileRight")) / 2;
+    (getScore(adjusted, "mouthSmileLeft") +
+      getScore(adjusted, "mouthSmileRight")) / 2;
 
-  const blink =
-    (getScore(blendShapes, "eyeBlinkLeft") +
-      getScore(blendShapes, "eyeBlinkRight")) / 2;
+  const mouthOpen = getScore(adjusted, "jawOpen");
 
-  const mouthOpen = getScore(blendShapes, "jawOpen");
-
-  const browUp = getScore(blendShapes, "browInnerUp");
-
-  const pucker = getScore(blendShapes, "mouthPucker");
+  const browUp = getScore(adjusted, "browInnerUp");
 
   const frown =
-    (getScore(blendShapes, "mouthFrownLeft") +
-      getScore(blendShapes, "mouthFrownRight")) / 2;
+    (getScore(adjusted, "mouthFrownLeft") +
+      getScore(adjusted, "mouthFrownRight")) / 2;
 
   const browDown =
-    (getScore(blendShapes, "browDownLeft") +
-      getScore(blendShapes, "browDownRight")) / 2;
+    (getScore(adjusted, "browDownLeft") +
+      getScore(adjusted, "browDownRight")) / 2;
 
   // -------- Expressions --------
   if (smile > THRESHOLD.SMILE) {

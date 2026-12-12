@@ -132,10 +132,24 @@ function zeroFillDailyListening(rows, startDay, endDay) {
   return filled;
 }
 
+function computeCameraAccuracy(cameraEvents = 0, corrected = 0) {
+  const total = Math.max(0, Number(cameraEvents) || 0);
+  const corr = Math.min(total, Math.max(0, Number(corrected) || 0));
+  const correctedShare =
+    total === 0 ? 0 : Number(((corr / total) * 100).toFixed(1));
+
+  return {
+    cameraEvents: total,
+    corrected: corr,
+    correctedShare,
+  };
+}
+
 module.exports = {
   RANGE_DAYS,
   isValidTimeZone,
   formatDateInTimeZone,
   parseRange,
   zeroFillDailyListening,
+  computeCameraAccuracy,
 };

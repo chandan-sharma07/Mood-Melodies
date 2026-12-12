@@ -18,11 +18,14 @@ dist-ssr/
 build/
 coverage/
 Frontend/public/mediapipe/wasm/
+Frontend/test-results/
+Frontend/playwright-report/
 
 # ==========================
 # Uploads & Logs
 # ==========================
 uploads/
+brag-output-*/
 logs/
 *.log
 npm-debug.log*

@@ -2,6 +2,7 @@ const { z } = require("zod");
 const mongoose = require("mongoose");
 const MoodEvent = require("../models/moodEvent.model");
 const PlayEvent = require("../models/playEvent.model");
+const logger = require("../utils/logger");
 const {
   CSV_HEADERS,
   formatCsvRow,
@@ -44,6 +45,10 @@ const moodSchema = z.object({
   source: z.enum(["camera", "manual"], {
     error: () => "Source must be 'camera' or 'manual'",
   }),
+});
+
+const correctMoodSchema = z.object({
+  mood: moodEnum,
 });
 
 const playStartSchema = z.object({
@@ -261,8 +266,43 @@ exports.logMoodEvent = async (req, res) => {
 
     return res.status(201).json(event);
   } catch (err) {
-    console.error("logMoodEvent error:", err);
+    logger.error("logMoodEvent error", { requestId: req.id, error: err });
     return res.status(500).json({ message: "Failed to record mood event" });
+  }
+};
+
+exports.correctMoodEvent = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid mood event ID" });
+    }
+
+    const parseResult = correctMoodSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res
+        .status(400)
+        .json({ message: parseResult.error.issues[0]?.message || "Invalid input" });
+    }
+
+    const event = await MoodEvent.findOne({ _id: id, user: req.user.id });
+    if (!event) {
+      return res.status(404).json({ message: "Mood event not found" });
+    }
+
+    if (event.source !== "camera") {
+      return res.status(400).json({
+        message: "Only camera-detected mood events can be corrected",
+      });
+    }
+
+    event.correctedTo = parseResult.data.mood;
+    await event.save();
+
+    return res.status(200).json(event);
+  } catch (err) {
+    logger.error("correctMoodEvent error", { requestId: req.id, error: err });
+    return res.status(500).json({ message: "Failed to correct mood event" });
   }
 };
 
@@ -299,7 +339,7 @@ exports.startPlayEvent = async (req, res) => {
 
     return res.status(201).json(event);
   } catch (err) {
-    console.error("startPlayEvent error:", err);
+    logger.error("startPlayEvent error", { requestId: req.id, error: err });
     return res.status(500).json({ message: "Failed to start play event" });
   }
 };
@@ -343,7 +383,7 @@ exports.endPlayEvent = async (req, res) => {
 
     return res.status(200).json(event);
   } catch (err) {
-    console.error("endPlayEvent error:", err);
+    logger.error("endPlayEvent error", { requestId: req.id, error: err });
     return res.status(500).json({ message: "Failed to end play event" });
   }
 };
@@ -406,7 +446,7 @@ exports.getHistory = async (req, res) => {
       totalPages: Math.ceil(total / limit) || 1,
     });
   } catch (err) {
-    console.error("getHistory error:", err);
+    logger.error("getHistory error", { requestId: req.id, error: err });
     return res.status(500).json({ message: "Failed to fetch event history" });
   }
 };
@@ -415,7 +455,7 @@ exports.exportEventsCsv = async (req, res) => {
   try {
     await streamCsvExport({ userId: req.user.id, res });
   } catch (err) {
-    console.error("exportEventsCsv error:", err);
+    logger.error("exportEventsCsv error", { requestId: req.id, error: err });
     if (!res.headersSent) {
       return res.status(500).json({ message: "Failed to export events" });
     }
@@ -445,7 +485,7 @@ exports.deleteUserEvents = async (req, res) => {
       message: "All user events deleted successfully",
     });
   } catch (err) {
-    console.error("deleteUserEvents error:", err);
+    logger.error("deleteUserEvents error", { requestId: req.id, error: err });
     return res.status(500).json({ message: "Failed to delete user events" });
   }
 };
@@ -454,6 +494,7 @@ exports.SUPPORTED_MOODS = SUPPORTED_MOODS;
 exports.DAILY_EVENT_CAP = DAILY_EVENT_CAP;
 exports.EXPORT_ROW_CAP_PER_TYPE = EXPORT_ROW_CAP_PER_TYPE;
 exports.moodSchema = moodSchema;
+exports.correctMoodSchema = correctMoodSchema;
 exports.playStartSchema = playStartSchema;
 exports.playEndSchema = playEndSchema;
 exports.historyQuerySchema = historyQuerySchema;

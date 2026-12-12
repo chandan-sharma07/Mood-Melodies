@@ -35,7 +35,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://usercontent.jamendo.com https://images.jamendo.com https://prod-1.storage.jamendo.com; media-src 'self' blob: https://mp3d.jamendo.com https://prod-1.storage.jamendo.com; connect-src 'self' https://mood-melodies-backend.onrender.com http://localhost:3000 http://127.0.0.1:3000; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://usercontent.jamendo.com https://images.jamendo.com https://prod-1.storage.jamendo.com; media-src 'self' blob: https://mp3d.jamendo.com https://prod-1.storage.jamendo.com; connect-src 'self' https://mood-melodies-backend.onrender.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import { Suspense, lazy } from "react";
 import Protected from "./features/auth/components/protected";
 import AppLayout from "./features/shared/components/AppLayout";
 import Spinner from "./features/shared/components/Spinner";
@@ -9,6 +9,7 @@ const HistoryPage = lazy(() => import("./features/home/pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./features/home/pages/SettingsPage"));
 const Login = lazy(() => import("./features/auth/pages/Login"));
 const Register = lazy(() => import("./features/auth/pages/Register"));
+const PrivacyPage = lazy(() => import("./features/shared/pages/PrivacyPage"));
 
 export function ProtectedLayoutRoute() {
   return (
@@ -62,6 +63,14 @@ export function RegisterRoute() {
   return (
     <Suspense fallback={<Spinner />}>
       <Register />
+    </Suspense>
+  );
+}
+
+export function PrivacyRoute() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <PrivacyPage />
     </Suspense>
   );
 }

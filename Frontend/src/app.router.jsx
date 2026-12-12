@@ -1,5 +1,4 @@
 import { createBrowserRouter } from "react-router-dom";
-import React from "react";
 import ErrorPage from "./features/shared/pages/ErrorPage";
 import {
   ProtectedLayoutRoute,
@@ -9,6 +8,7 @@ import {
   SettingsRoute,
   LoginRoute,
   RegisterRoute,
+  PrivacyRoute,
 } from "./app.routes.jsx";
 
 const router = createBrowserRouter([
@@ -42,6 +42,10 @@ const router = createBrowserRouter([
   {
     path: "/register",
     element: <RegisterRoute />,
+  },
+  {
+    path: "/privacy",
+    element: <PrivacyRoute />,
   },
   {
     path: "*",

@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { SongContext } from "../song.context";
 import TrackCover from "../../shared/components/TrackCover";
@@ -75,6 +75,10 @@ const PlayerView = () => {
     );
   }
 
+  const hasSafeLicenseUrl =
+    typeof currentSong?.licenseUrl === "string" &&
+    /^https?:\/\//i.test(currentSong.licenseUrl);
+
   return (
     <div className="player-view-card">
       <div className="player-view-cover-wrapper">
@@ -97,9 +101,30 @@ const PlayerView = () => {
             fontSize: "var(--font-sm)",
             color: "var(--text-muted)",
             marginBottom: "var(--space-3)",
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2)",
+            flexWrap: "wrap",
           }}
         >
-          {currentSong.artist || "Unknown artist"}
+          <span>{currentSong.artist || "Unknown artist"}</span>
+          {hasSafeLicenseUrl && (
+            <>
+              <span aria-hidden="true">·</span>
+              <a
+                href={currentSong.licenseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  fontSize: "var(--font-xs)",
+                  color: "var(--text-muted)",
+                  textDecoration: "underline",
+                }}
+              >
+                License
+              </a>
+            </>
+          )}
         </div>
 
         {/* Seek Bar */}

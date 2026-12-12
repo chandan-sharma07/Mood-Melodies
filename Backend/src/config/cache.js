@@ -1,4 +1,5 @@
 const Redis = require("ioredis");
+const logger = require("../utils/logger");
 
 const host = process.env.REDIS_HOST || process.env.Redis_HOST;
 const port = Number(process.env.REDIS_PORT || process.env.Redis_PORT || 6379);
@@ -18,15 +19,15 @@ if (host) {
     });
 
     client.on("connect", () => {
-        console.log("Server is connected to Redis");
+        logger.info("Server is connected to Redis");
     });
 
     client.on("error", (err) => {
-        console.warn("Redis unavailable:", err.message);
+        logger.warn("Redis unavailable", { error: err.message });
     });
 
     client.connect().catch(() => {
-        console.warn("Redis connection skipped — auth will use database blacklist only");
+        logger.warn("Redis connection skipped — auth will use database blacklist only");
     });
 }
 

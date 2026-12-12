@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import useFaceExpression from "../../expression/hooks/useFaceExpression";
 import { SongContext } from "../song.context";
 import MoodBadge from "../../shared/components/MoodBadge";
@@ -8,24 +8,25 @@ const CameraColumn = () => {
     processFaceDetection,
     currentMood,
     setCurrentMood,
+    correctCurrentMood,
+    lastCameraMoodId,
     cameraEnabled,
+    setCameraEnabled,
   } = useContext(SongContext);
 
+  const [correctOpen, setCorrectOpen] = useState(false);
+
   const { videoRef, expression } = useFaceExpression(cameraEnabled);
-  const [engineStatus, setEngineStatus] = useState("Initializing");
 
   useEffect(() => {
     if (!cameraEnabled) return;
     if (!expression || expression === "Loading..." || expression.startsWith("Camera")) return;
     if (processFaceDetection) {
-      const result = processFaceDetection(expression);
-      if (result?.status) {
-        setEngineStatus(result.status);
-      }
+      processFaceDetection(expression);
     }
   }, [expression, processFaceDetection, cameraEnabled]);
 
-  const isNoFace = !cameraEnabled || expression === "no_face" || engineStatus === "No face in frame";
+  const isNoFace = !cameraEnabled || expression === "no_face" || expression === "Loading..." || expression.startsWith("Camera");
   const statusText = !cameraEnabled
     ? "Camera off"
     : isNoFace
@@ -92,15 +93,35 @@ const CameraColumn = () => {
                 width: "100%",
                 height: "100%",
                 display: "flex",
+                flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
+                gap: "var(--space-2)",
                 color: "var(--text-muted)",
                 fontSize: "var(--font-xs)",
-                padding: "var(--space-2)",
+                padding: "var(--space-3)",
                 textAlign: "center",
               }}
             >
-              Camera is turned off.
+              <p style={{ margin: 0, lineHeight: 1.4 }}>
+                Your video is processed in this browser and never uploaded.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCameraEnabled(true)}
+                style={{
+                  padding: "6px 12px",
+                  backgroundColor: "var(--accent)",
+                  color: "var(--accent-contrast)",
+                  border: "none",
+                  borderRadius: "var(--radius)",
+                  fontSize: "var(--font-xs)",
+                  fontWeight: "var(--weight-medium)",
+                  cursor: "pointer",
+                }}
+              >
+                Enable camera
+              </button>
             </div>
           )}
         </div>
@@ -112,13 +133,79 @@ const CameraColumn = () => {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            gap: "var(--space-2)",
           }}
         >
           <span style={{ fontSize: "var(--font-xs)", color: "var(--text-muted)" }}>
             Current mood
           </span>
-          <MoodBadge mood={currentMood} />
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+            {lastCameraMoodId && (
+              <button
+                type="button"
+                onClick={() => setCorrectOpen((prev) => !prev)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  padding: 0,
+                  color: "var(--text-muted)",
+                  fontSize: "var(--font-xs)",
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                }}
+              >
+                Wrong mood?
+              </button>
+            )}
+            <MoodBadge mood={currentMood} />
+          </div>
         </div>
+
+        {correctOpen && lastCameraMoodId && (
+          <div style={{ marginTop: "var(--space-2)" }}>
+            <label
+              htmlFor="correct-mood-select"
+              style={{
+                display: "block",
+                fontSize: "var(--font-xs)",
+                color: "var(--text-muted)",
+                marginBottom: "var(--space-1)",
+              }}
+            >
+              Correct detected mood
+            </label>
+            <select
+              id="correct-mood-select"
+              aria-label="Correct detected mood"
+              value=""
+              onChange={(e) => {
+                const chosen = e.target.value;
+                if (!chosen) return;
+                setCorrectOpen(false);
+                correctCurrentMood(chosen);
+              }}
+              style={{
+                width: "100%",
+                padding: "var(--space-2)",
+                backgroundColor: "var(--surface)",
+                color: "var(--text)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius)",
+                fontSize: "var(--font-xs)",
+                cursor: "pointer",
+              }}
+            >
+              <option value="" disabled>
+                Choose the actual mood...
+              </option>
+              {supportedMoods.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Manual Override Select */}
         <div style={{ marginTop: "var(--space-3)" }}>

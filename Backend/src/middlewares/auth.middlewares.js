@@ -1,6 +1,7 @@
 const blacklistModel = require("../models/blacklist.model");
 const redisClient = require("../config/cache");
 const jwt = require("jsonwebtoken");
+const logger = require("../utils/logger");
 
 function createAuthMiddleware({
   blacklist = blacklistModel,
@@ -41,7 +42,7 @@ function createAuthMiddleware({
       ) {
         return res.status(401).json({ message: "Unauthorized" });
       }
-      console.error(error);
+      logger.error("Auth middleware error", { requestId: req.id, error });
       return res.status(500).json({ message: "Error authenticating user" });
     }
   };

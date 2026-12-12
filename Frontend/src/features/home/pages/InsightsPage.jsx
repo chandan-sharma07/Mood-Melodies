@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback, useMemo } from "react";
+import { useState, useEffect, useContext, useCallback, useMemo } from "react";
 import axios from "axios";
 import {
   ResponsiveContainer,
@@ -50,7 +50,15 @@ const InsightsPage = () => {
   }, [range, timezone]);
 
   useEffect(() => {
-    fetchAnalytics();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        fetchAnalytics();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchAnalytics]);
 
   const ranges = [
@@ -76,7 +84,7 @@ const InsightsPage = () => {
         ...item,
         label: `${item.count} (${Math.round(item.share || 0)}%)`,
       }));
-  }, [data?.moodDistribution]);
+  }, [data]);
 
   // Formatted daily listening
   const formattedDailyListening = useMemo(() => {
@@ -92,12 +100,12 @@ const InsightsPage = () => {
         shortDate,
       };
     });
-  }, [data?.dailyListening]);
+  }, [data]);
 
   // 7x24 grid matrix
   const { grid: hourGrid } = useMemo(() => {
     return prepareMoodByHourGrid(data?.moodByHour || []);
-  }, [data?.moodByHour]);
+  }, [data]);
 
   // Insight sentence below stat blocks
   const insightSentence = useMemo(() => {
@@ -368,6 +376,20 @@ const InsightsPage = () => {
                 }}
               >
                 {insightSentence}
+              </p>
+            )}
+
+            {data.cameraAccuracy && data.cameraAccuracy.cameraEvents >= 20 && (
+              <p
+                style={{
+                  fontSize: "var(--font-xs)",
+                  color: "var(--text-muted)",
+                  marginTop: "var(--space-1)",
+                  paddingLeft: "var(--space-1)",
+                }}
+              >
+                You corrected {data.cameraAccuracy.corrected} of{" "}
+                {data.cameraAccuracy.cameraEvents} camera moods
               </p>
             )}
           </div>

@@ -27,37 +27,47 @@ export const initializeDetector = async () => {
 };
 
 // -----------------------------
-// Detect Face Expression
+// Detect Raw Blendshapes
 // -----------------------------
-export const detectExpression = (
-  videoElement,
-  setExpression
-) => {
-  if (!faceLandmarker) return;
+export const detectBlendShapes = (videoElement) => {
+  if (!faceLandmarker) return null;
 
-  if (
-    !videoElement ||
-    videoElement.readyState !== 4
-  )
-    return;
+  if (!videoElement || videoElement.readyState !== 4) {
+    return null;
+  }
 
   const results = faceLandmarker.detectForVideo(
     videoElement,
     performance.now()
   );
 
-  if (
-    !results.faceBlendshapes ||
-    results.faceBlendshapes.length === 0
-  ) {
+  if (!results.faceBlendshapes || results.faceBlendshapes.length === 0) {
+    return null;
+  }
+
+  return results.faceBlendshapes[0].categories;
+};
+
+// -----------------------------
+// Detect Face Expression
+// -----------------------------
+export const detectExpression = (
+  videoElement,
+  setExpression,
+  baseline = null
+) => {
+  if (!faceLandmarker) return;
+
+  if (!videoElement || videoElement.readyState !== 4) {
+    return;
+  }
+
+  const blendShapes = detectBlendShapes(videoElement);
+  if (!blendShapes) {
     setExpression("no_face");
     return;
   }
 
-  const blendShapes =
-    results.faceBlendshapes[0].categories;
-
-  const expression = getExpression(blendShapes);
-
+  const expression = getExpression(blendShapes, baseline);
   setExpression(expression);
 };

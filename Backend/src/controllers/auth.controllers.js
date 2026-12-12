@@ -6,7 +6,12 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const blacklistModel = require("../models/blacklist.model");
 const redisClient = require("../config/cache");
-const { registerSchema, loginSchema } = require("../validators/auth.validators");
+const {
+  registerSchema,
+  loginSchema,
+  deleteAccountSchema,
+} = require("../validators/auth.validators");
+const logger = require("../utils/logger");
 
 const BCRYPT_ROUNDS = 12;
 const DUMMY_PASSWORD_HASH =
@@ -98,7 +103,7 @@ const registerUser = async (req, res) => {
         user: sanitizeUser(user),
       });
   } catch (error) {
-    console.error(error);
+    logger.error("Register error", { requestId: req.id, error });
     if (error.code === 11000) {
       return res.status(409).json({ message: "User already exists" });
     }
@@ -133,7 +138,7 @@ const loginUser = async (req, res) => {
         user: sanitizeUser(user),
       });
   } catch (error) {
-    console.error("Login Error:", error);
+    logger.error("Login error", { requestId: req.id, error });
     return res.status(500).json({
       message: "Internal server error",
     });
@@ -185,7 +190,7 @@ const logoutUser = async (req, res) => {
     if (error.code === 11000) {
       return res.status(401).json({ message: "Unauthorized" });
     }
-    console.error(error);
+    logger.error("Logout error", { requestId: req.id, error });
     return res.status(500).json({
       message: "Error logging out user",
     });
@@ -232,8 +237,8 @@ const getMe = async (req, res) => {
       user: safeUser,
     });
   } catch (error) {
-    console.error("getMe error:", error);
-    res.status(500).json({ success: false, error: "Error fetching user" });
+    logger.error("getMe error", { requestId: req.id, error });
+    res.status(500).json({ success: false, message: "Error fetching user" });
   }
 };
 
@@ -248,8 +253,58 @@ const getRecommendedArtists = async (req, res) => {
     ];
     res.status(200).json({ success: true, artists });
   } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Error fetching artists" });
+    logger.error("getRecommendedArtists error", { requestId: req.id, error: e });
+    res.status(500).json({ message: "Error fetching artists" });
+  }
+};
+
+const deleteMe = async (req, res) => {
+  try {
+    const parseResult = deleteAccountSchema.safeParse(req.body);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        message: parseResult.error.issues[0]?.message || "Invalid input",
+      });
+    }
+
+    const user = await userModels.findById(req.user.id).select("+password");
+    if (!user) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      parseResult.data.password,
+      user.password
+    );
+    if (!isPasswordValid) {
+      return res.status(401).json({ message: "Invalid password" });
+    }
+
+    await Promise.all([
+      MoodEvent.deleteMany({ user: user._id }),
+      PlayEvent.deleteMany({ user: user._id }),
+      userModels.deleteOne({ _id: user._id }),
+    ]);
+
+    if (req.user && typeof req.user.jti === "string" && req.user.jti.length > 0) {
+      const redisKey = `bl:${req.user.jti}`;
+      const { expiresAt, ttlSeconds } = getTokenBlacklistTiming(req.user);
+      await blacklistModel.updateOne(
+        { jti: req.user.jti },
+        { $setOnInsert: { jti: req.user.jti, expiresAt } },
+        { upsert: true }
+      );
+      await redisClient.set(redisKey, "blacklisted", "EX", ttlSeconds);
+    }
+
+    res.clearCookie("token", getClearCookieOptions());
+
+    return res.status(200).json({
+      message: "Account deleted successfully",
+    });
+  } catch (error) {
+    logger.error("deleteMe error", { requestId: req.id, error });
+    return res.status(500).json({ message: "Error deleting account" });
   }
 };
 
@@ -258,6 +313,7 @@ module.exports = {
   loginUser,
   logoutUser,
   getMe,
+  deleteMe,
   getRecommendedArtists,
   signAuthToken,
   getTokenBlacklistTiming,

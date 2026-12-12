@@ -1,0 +1,10 @@
+# Architecture & Engineering Decisions
+
+- **Events in Separate Collections**: Storing moods on `User.moodHistory` caused document growth and full-doc rewrites. Moving moods and plays into `MoodEvent` and `PlayEvent` with `{ user, createdAt/startedAt }` indexes keeps documents bounded and enables aggregation pipelines.
+- **Window Plus Cooldown in `MoodEngine`**: Raw 5 fps detections flicker on blinks or lighting shifts. Requiring a 60% majority over 8–25 samples plus a 20–60 s cooldown prevents rapid playlist resets.
+- **POST + `localStorage` Queue + `sendBeacon` Instead of WebSockets**: Telemetry flows client-to-server only. Standard POST endpoints with a user-scoped retry queue (`eventQueue.js`) and `pagehide` beacons avoid stateful socket overhead.
+- **In-Memory Rate Limiter (`express-rate-limit` v8)**: Using the default in-memory store with `ipKeyGenerator` keeps dependencies minimal for single-instance Render hosting; limits reset on restart and would require a Redis store if scaled horizontally.
+- **Self-Hosted MediaPipe**: Copying WASM from `@mediapipe/tasks-vision` via `copy-mediapipe.mjs` and committing `face_landmarker.task` removes third-party CDN dependencies and works under an enforcing `script-src 'self' 'wasm-unsafe-eval'` CSP.
+- **Vercel `/api/(.*)` Proxy (`COOKIE_SAMESITE=lax`)**: Rewriting `/api/*` through Vercel keeps auth cookies first-party so Safari/iOS login works reliably; `COOKIE_SAMESITE=none` + `VITE_API_URL` remains supported as an opt-in fallback, with `trust proxy 2` preserving real client IPs behind Vercel + Render.
+- **`jti` JWT Blacklist**: Replacing full-token blacklisting with UUID `jti` claims + `bl:<jti>` Redis keys and a MongoDB TTL index (`expireAfterSeconds: 0`) ensures bounded storage and verifies JWT signatures before hitting MongoDB.
+- **Curated + Discovery Tracks & Skip-Rate Blocklist**: `streamSongs` blends optional curated IDs (~70%, 6h cache) with discovery results (~30%, 15m/24h cache) and filters `(trackId, mood)` pairs with `plays >= 8`, `distinctUsers >= 3`, and `skipRate >= 0.6` via an hourly cached aggregation that never leaks user IDs.

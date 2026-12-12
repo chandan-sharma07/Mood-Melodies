@@ -1,6 +1,6 @@
 import { login, register, logout } from "../services/auth.api";
 import { useContext, useState } from "react";
-import { AuthContext } from "../auth.context";
+import { AuthContext } from "../auth.context.js";
 import { clearQueue } from "../../home/utils/eventQueue";
 
 export const useAuth = () => {

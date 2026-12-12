@@ -5,6 +5,7 @@ const express = require("express");
 const {
   createRateLimiters,
   loginKeyGenerator,
+  deleteAccountKeyGenerator,
   normalizeEmailForRateLimit,
 } = require("../src/middlewares/rateLimiters");
 
@@ -38,6 +39,11 @@ describe("Rate limiter pure key helpers", () => {
     const v6a = loginKeyGenerator({ ip: "2001:db8:1234:5601::1", body: { email: "a@b.com" } });
     const v6b = loginKeyGenerator({ ip: "2001:db8:1234:5699::2", body: { email: "a@b.com" } });
     assert.equal(v6a, v6b);
+
+    assert.equal(
+      deleteAccountKeyGenerator({ ip: "127.0.0.1", user: { id: "u1" } }),
+      "127.0.0.1:u1"
+    );
   });
 });
 
